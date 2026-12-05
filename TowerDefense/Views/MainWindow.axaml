@@ -15,10 +15,10 @@
 
     <Viewbox Stretch="Uniform" Margin="20">
 
-        <!-- Le Grid qui empile les deux calques -->
+        <!-- Le Grid qui empile les trois calques -->
         <Grid>
 
-            <!-- CALQUE 1 : les cases -->
+            <!-- CALQUE 1 : les cases, maintenant cliquables -->
             <ItemsControl ItemsSource="{Binding Tiles}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -27,31 +27,54 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:TileViewModel">
-                        <Rectangle Width="40" Height="40" Fill="{Binding Color}" />
+                        <Button Width="40"
+                                Height="40"
+                                Padding="0"
+                                BorderThickness="0"
+                                CornerRadius="0"
+                                Background="{Binding Color}"
+                                Command="{Binding ClickCommand}" />
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <!-- CALQUE 2 : les ennemis, par-dessus -->
-            <ItemsControl ItemsSource="{Binding Enemies}">
-
-                <!-- Un Canvas de la même taille que la carte -->
+            <!-- CALQUE 2 : les tours -->
+            <ItemsControl ItemsSource="{Binding Towers}" IsHitTestVisible="False">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <Canvas Width="{Binding MapPixelWidth}"
                                 Height="{Binding MapPixelHeight}" />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
+                <ItemsControl.Styles>
+                    <Style Selector="ContentPresenter" x:DataType="vm:TowerViewModel">
+                        <Setter Property="Canvas.Left" Value="{Binding X}" />
+                        <Setter Property="Canvas.Top" Value="{Binding Y}" />
+                    </Style>
+                </ItemsControl.Styles>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TowerViewModel">
+                        <Rectangle Width="{Binding Diameter}"
+                                   Height="{Binding Diameter}"
+                                   Fill="{Binding Color}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
 
-                <!-- La position de chaque ennemi -->
+            <!-- CALQUE 3 : les ennemis, par-dessus tout -->
+            <ItemsControl ItemsSource="{Binding Enemies}" IsHitTestVisible="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <Canvas Width="{Binding MapPixelWidth}"
+                                Height="{Binding MapPixelHeight}" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
                 <ItemsControl.Styles>
                     <Style Selector="ContentPresenter" x:DataType="vm:EnemyViewModel">
                         <Setter Property="Canvas.Left" Value="{Binding X}" />
                         <Setter Property="Canvas.Top" Value="{Binding Y}" />
                     </Style>
                 </ItemsControl.Styles>
-
-                <!-- Le dessin d'un ennemi : un rond -->
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:EnemyViewModel">
                         <Ellipse Width="{Binding Diameter}"
@@ -59,7 +82,6 @@
                                  Fill="{Binding Color}" />
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
-
             </ItemsControl>
 
         </Grid>

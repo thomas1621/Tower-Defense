@@ -28,6 +28,15 @@ public class EnemyViewModel : ViewModelBase
             return Size;
         }
     }
+    public double Healthbarwidth
+    {
+        get
+        {
+            return Size * (enemy.Health / enemy.MaxHealth);
+        }
+    }
+
+
 
     // Position horizontale du coin haut-gauche du rond, en pixels
     public double X

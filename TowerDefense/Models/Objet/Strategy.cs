@@ -16,7 +16,7 @@ public class FirstStrategy : IStrategy
         Enemy? best = null;
         foreach (Enemy enemy in candidates)
         {
-            if (best == null || enemy.DistanceTravelled < best.DistanceTravelled)
+            if (best == null || enemy.DistanceTravelled > best.DistanceTravelled)
             {
                 best = enemy;
             }

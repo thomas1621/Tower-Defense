@@ -1,19 +1,24 @@
 using System;
+using CommunityToolkit.Mvvm.Input;
 using TowerDefense.Models.Maps;
 
 namespace TowerDefense.ViewModels;
 
 public class TileViewModel : ViewModelBase
 {
-
     private Tile tile;
 
+    private Action<TileViewModel> onClick;
 
-    public TileViewModel(Tile tile)
+    // La commande que le bouton de la Vue déclenche au clic
+    public RelayCommand ClickCommand { get; }
+
+    public TileViewModel(Tile tile, Action<TileViewModel> onClick)
     {
         this.tile = tile;
+        this.onClick = onClick;
+        ClickCommand = new RelayCommand(Click);
     }
-
 
     public int X
     {
@@ -30,7 +35,6 @@ public class TileViewModel : ViewModelBase
             return this.tile.Y;
         }
     }
-
 
     public string Color
     {
@@ -59,5 +63,11 @@ public class TileViewModel : ViewModelBase
 
             return "Black";
         }
+    }
+
+    // Appelée par ClickCommand quand on clique sur la case
+    private void Click()
+    {
+        onClick(this);
     }
 }
