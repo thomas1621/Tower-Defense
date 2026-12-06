@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using TowerDefense.Models.Maps;
 using TowerDefense.Models.Objet;
 
@@ -17,19 +18,38 @@ public partial class MainViewModel : ViewModelBase
     private EnemyManager enemyManager;
     private TowerManager towerManager;
     private DispatcherTimer timer;
+    private string selectedTowerType = "BasicTower";
 
     public ObservableCollection<TileViewModel> Tiles { get; }
     public ObservableCollection<EnemyViewModel> Enemies { get; }
     public ObservableCollection<TowerViewModel> Towers { get; }
 
+    // Commandes pour les boutons de sélection de tours
+    public RelayCommand SelectBasicTowerCommand { get; }
+    public RelayCommand SelectSniperTowerCommand { get; }
+    public RelayCommand SelectRapidFireTowerCommand { get; }
+
     public int MapWidth { get; }
 
     public double MapPixelWidth { get; }
     public double MapPixelHeight { get; }
+    // Le type de tour sélectionné, pour la Vue
+    public string SelectedTowerType
+    {
+        get
+        {
+            return selectedTowerType;
+        }
+    }
 
     public MainViewModel()
     {
-        // ----- 1. La carte -----
+        // Les commandes des boutons de sélection 
+        SelectBasicTowerCommand = new RelayCommand(SelectBasicTower);
+        SelectSniperTowerCommand = new RelayCommand(SelectSniperTower);
+        SelectRapidFireTowerCommand = new RelayCommand(SelectRapidFireTower);
+
+        //  La carte
         string filePath;
         filePath = Path.Combine(AppContext.BaseDirectory, "Models", "Maps", "map1.txt");
 
@@ -43,11 +63,11 @@ public partial class MainViewModel : ViewModelBase
         MapPixelWidth = map.Width * TileSize;
         MapPixelHeight = map.Height * TileSize;
 
-        // ----- 2. Les tours (avant les cases, pour que tout soit prêt au premier clic) -----
+        //  Les tours
         towerManager = new TowerManager(map);
         Towers = new ObservableCollection<TowerViewModel>();
 
-        // ----- 3. Les cases -----
+        // Les cases 
         Tiles = new ObservableCollection<TileViewModel>();
 
         for (int y = 0; y < map.Height; y = y + 1)
@@ -64,14 +84,14 @@ public partial class MainViewModel : ViewModelBase
             }
         }
 
-        // ----- 4. Le chemin des ennemis -----
+        //  Le chemin des ennemis 
         PathFinder pathFinder;
         pathFinder = new PathFinder();
 
         EnemyPath path;
         path = pathFinder.FindPath(map);
 
-        // ----- 5. Les ennemis -----
+        //  Les ennemis 
         enemyManager = new EnemyManager();
         Enemies = new ObservableCollection<EnemyViewModel>();
 
@@ -85,11 +105,33 @@ public partial class MainViewModel : ViewModelBase
 
         Enemies.Add(enemyViewModel);
 
-        // ----- 6. La boucle de jeu -----
+        //  La boucle de jeu
         timer = new DispatcherTimer();
         timer.Interval = TimeSpan.FromSeconds(FrameTime);
         timer.Tick += OnTick;
         timer.Start();
+    }
+
+    // Change le type de tour sélectionné et prévient la Vue
+    private void SelectTowerType(string towerType)
+    {
+        selectedTowerType = towerType;
+        OnPropertyChanged(nameof(SelectedTowerType));
+    }
+
+    private void SelectBasicTower()
+    {
+        SelectTowerType("BasicTower");
+    }
+
+    private void SelectSniperTower()
+    {
+        SelectTowerType("SniperTower");
+    }
+
+    private void SelectRapidFireTower()
+    {
+        SelectTowerType("RapidFireTower");
     }
 
     // Appelée par une case quand on clique dessus
@@ -105,7 +147,7 @@ public partial class MainViewModel : ViewModelBase
         position = new Position(x, y);
 
         Tower tower;
-        tower = new BasicTower(position);
+        tower = TowerFactory.CreateTower(selectedTowerType, position);
 
         bool built;
         built = towerManager.Build(tower);
@@ -128,10 +170,23 @@ public partial class MainViewModel : ViewModelBase
         // 2. Faire tirer les tours
         towerManager.Update(FrameTime, enemyManager);
 
-        // 3. Mettre à jour l'affichage des ennemis
-        foreach (EnemyViewModel enemyViewModel in Enemies)
+        // 3. Retirer du Model les ennemis morts ou arrivés
+        enemyManager.RemoveFinishedEnemies();
+
+        // 4. Mettre à jour l'affichage, en partant de la fin
+        for (int i = Enemies.Count - 1; i >= 0; i = i - 1)
         {
-            enemyViewModel.Refresh();
+            EnemyViewModel enemyViewModel;
+            enemyViewModel = Enemies[i];
+
+            if (enemyViewModel.IsGone)
+            {
+                Enemies.RemoveAt(i);
+            }
+            else
+            {
+                enemyViewModel.Refresh();
+            }
         }
     }
 }

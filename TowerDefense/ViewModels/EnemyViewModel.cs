@@ -28,15 +28,15 @@ public class EnemyViewModel : ViewModelBase
             return Size;
         }
     }
-    public double Healthbarwidth
+
+    // La largeur de la barre de vie, proportionnelle à la vie restante
+    public double HealthBarWidth
     {
         get
         {
             return Size * (enemy.Health / enemy.MaxHealth);
         }
     }
-
-
 
     // Position horizontale du coin haut-gauche du rond, en pixels
     public double X
@@ -92,10 +92,28 @@ public class EnemyViewModel : ViewModelBase
         }
     }
 
-    // À appeler à chaque image : prévient la Vue que la position a changé
+    // Vrai si l'ennemi est mort ou arrivé à la base : il doit disparaître de l'écran
+    public bool IsGone
+    {
+        get
+        {
+            if (enemy.IsDead)
+            {
+                return true;
+            }
+            if (enemy.HasReachedEnd)
+            {
+                return true;
+            }
+            return false;
+        }
+    }
+
+    // À appeler à chaque image : prévient la Vue que l'ennemi a changé
     public void Refresh()
     {
         OnPropertyChanged(nameof(X));
         OnPropertyChanged(nameof(Y));
+        OnPropertyChanged(nameof(HealthBarWidth));
     }
 }

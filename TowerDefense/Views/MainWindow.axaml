@@ -13,79 +13,103 @@
         <vm:MainViewModel />
     </Design.DataContext>
 
-    <Viewbox Stretch="Uniform" Margin="20">
+    <!-- NOUVEAU : un DockPanel qui partage la fenêtre en deux zones -->
+    <DockPanel>
 
-        <!-- Le Grid qui empile les trois calques -->
-        <Grid>
+        <!-- ZONE DU HAUT : le choix de la tour -->
+        <StackPanel DockPanel.Dock="Top"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Center"
+                    Spacing="10"
+                    Margin="10">
+            <Button Content="Basique" Command="{Binding SelectBasicTowerCommand}" />
+            <Button Content="Sniper" Command="{Binding SelectSniperTowerCommand}" />
+            <Button Content="Rapide" Command="{Binding SelectRapidFireTowerCommand}" />
+            <TextBlock Text="Tour sélectionnée :" VerticalAlignment="Center" Margin="20,0,0,0" />
+            <TextBlock Text="{Binding SelectedTowerType}" VerticalAlignment="Center" FontWeight="Bold" />
+        </StackPanel>
 
-            <!-- CALQUE 1 : les cases, maintenant cliquables -->
-            <ItemsControl ItemsSource="{Binding Tiles}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <UniformGrid Columns="{Binding MapWidth}" />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:TileViewModel">
-                        <Button Width="40"
-                                Height="40"
-                                Padding="0"
-                                BorderThickness="0"
-                                CornerRadius="0"
-                                Background="{Binding Color}"
-                                Command="{Binding ClickCommand}" />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+        <!-- LE RESTE DE LA FENÊTRE : la carte (inchangée) -->
+        <Viewbox Stretch="Uniform" Margin="20">
 
-            <!-- CALQUE 2 : les tours -->
-            <ItemsControl ItemsSource="{Binding Towers}" IsHitTestVisible="False">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <Canvas Width="{Binding MapPixelWidth}"
-                                Height="{Binding MapPixelHeight}" />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.Styles>
-                    <Style Selector="ContentPresenter" x:DataType="vm:TowerViewModel">
-                        <Setter Property="Canvas.Left" Value="{Binding X}" />
-                        <Setter Property="Canvas.Top" Value="{Binding Y}" />
-                    </Style>
-                </ItemsControl.Styles>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:TowerViewModel">
-                        <Rectangle Width="{Binding Diameter}"
-                                   Height="{Binding Diameter}"
-                                   Fill="{Binding Color}" />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <Grid>
 
-            <!-- CALQUE 3 : les ennemis, par-dessus tout -->
-            <ItemsControl ItemsSource="{Binding Enemies}" IsHitTestVisible="False">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <Canvas Width="{Binding MapPixelWidth}"
-                                Height="{Binding MapPixelHeight}" />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.Styles>
-                    <Style Selector="ContentPresenter" x:DataType="vm:EnemyViewModel">
-                        <Setter Property="Canvas.Left" Value="{Binding X}" />
-                        <Setter Property="Canvas.Top" Value="{Binding Y}" />
-                    </Style>
-                </ItemsControl.Styles>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:EnemyViewModel">
-                        <Ellipse Width="{Binding Diameter}"
-                                 Height="{Binding Diameter}"
-                                 Fill="{Binding Color}" />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+                <!-- CALQUE 1 : les cases, cliquables -->
+                <ItemsControl ItemsSource="{Binding Tiles}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="{Binding MapWidth}" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:TileViewModel">
+                            <Button Width="40"
+                                    Height="40"
+                                    Padding="0"
+                                    BorderThickness="0"
+                                    CornerRadius="0"
+                                    Background="{Binding Color}"
+                                    Command="{Binding ClickCommand}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
 
-        </Grid>
+                <!-- CALQUE 2 : les tours -->
+                <ItemsControl ItemsSource="{Binding Towers}" IsHitTestVisible="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <Canvas Width="{Binding MapPixelWidth}"
+                                    Height="{Binding MapPixelHeight}" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.Styles>
+                        <Style Selector="ContentPresenter" x:DataType="vm:TowerViewModel">
+                            <Setter Property="Canvas.Left" Value="{Binding X}" />
+                            <Setter Property="Canvas.Top" Value="{Binding Y}" />
+                        </Style>
+                    </ItemsControl.Styles>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:TowerViewModel">
+                            <Rectangle Width="{Binding Diameter}"
+                                       Height="{Binding Diameter}"
+                                       Fill="{Binding Color}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
 
-    </Viewbox>
+                <!-- CALQUE 3 : les ennemis, par-dessus tout -->
+                <ItemsControl ItemsSource="{Binding Enemies}" IsHitTestVisible="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <Canvas Width="{Binding MapPixelWidth}"
+                                    Height="{Binding MapPixelHeight}" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.Styles>
+                        <Style Selector="ContentPresenter" x:DataType="vm:EnemyViewModel">
+                            <Setter Property="Canvas.Left" Value="{Binding X}" />
+                            <Setter Property="Canvas.Top" Value="{Binding Y}" />
+                        </Style>
+                    </ItemsControl.Styles>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:EnemyViewModel">
+                            <StackPanel Width="{Binding Diameter}">
+                                <Rectangle Height="4"
+                                           Width="{Binding HealthBarWidth}"
+                                           HorizontalAlignment="Left"
+                                           Fill="LimeGreen" />
+                                <Ellipse Width="{Binding Diameter}"
+                                         Height="{Binding Diameter}"
+                                         Fill="{Binding Color}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+            </Grid>
+
+        </Viewbox>
+
+    </DockPanel>
 
 </Window>

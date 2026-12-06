@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using TowerDefense.Models.Maps;
 namespace TowerDefense.Models.Objet;
 
+using System;
+
 public abstract class Tower
 {
     public Position Position { get; }
@@ -71,5 +73,22 @@ public class RapidFireTower : Tower
     protected override void Attack(Enemy target, IReadOnlyList<Enemy> inRange)
     {
         target.TakeDamage(Damage);
+    }
+}
+public class TowerFactory
+{
+    public static Tower CreateTower(string towerType, Position position)
+    {
+        switch (towerType)
+        {
+            case "BasicTower":
+                return new BasicTower(position);
+            case "SniperTower":
+                return new SniperTower(position);
+            case "RapidFireTower":
+                return new RapidFireTower(position);
+            default:
+                throw new ArgumentException($"Unknown tower type: {towerType}");
+        }
     }
 }

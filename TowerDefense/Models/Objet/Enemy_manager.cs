@@ -24,6 +24,17 @@ public class EnemyManager
             enemy.Update(deltaTime);
         }
     }
+    public void RemoveFinishedEnemies()
+    {
+        for (int i = enemies.Count - 1; i >= 0; i = i - 1)
+        {
+            Enemy enemy = enemies[i];
+            if (enemy.IsDead || enemy.HasReachedEnd)
+            {
+                enemies.RemoveAt(i);
+            }
+        }
+    }
     public List<Enemy> GetEnemiesInRange(Position position, double range)
     {
         List<Enemy> enemiesInRange = new List<Enemy>();
