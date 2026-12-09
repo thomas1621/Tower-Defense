@@ -2,7 +2,6 @@ using System;
 using System.Collections.ObjectModel;
 using System.IO;
 using Avalonia.Threading;
-using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TowerDefense.Models;
 using TowerDefense.Models.Maps;
@@ -10,33 +9,50 @@ using TowerDefense.Models.Objet;
 
 namespace TowerDefense.ViewModels;
 
-public partial class MainViewModel : ViewModelBase
+// Le ViewModel principal : fait le lien entre le Model (carte, tours, ennemis, or)
+// et la Vue (MainWindow.axaml). Contient aussi la boucle de jeu.
+public class MainViewModel : ViewModelBase
 {
+    // Taille d'une case en pixels
     private const double TileSize = 40;
 
+    // Durée d'une image : 1/30 de seconde → 30 images par seconde
     private const double FrameTime = 1.0 / 30;
 
     private EnemyManager enemyManager;
     private TowerManager towerManager;
     private DispatcherTimer timer;
     private Economy economy;
+
+    // Le type de tour qu'on construira au prochain clic sur une case libre
     private string selectedTowerType = "BasicTower";
 
-    public ObservableCollection<TileViewModel> Tiles { get; }
-    public ObservableCollection<EnemyViewModel> Enemies { get; }
-    public ObservableCollection<TowerViewModel> Towers { get; }
+    // La tour construite sur laquelle on a cliqué.
+    // "TowerViewModel?" : le "?" veut dire qu'elle peut valoir null (aucune tour sélectionnée).
+    private TowerViewModel? selectedTower;
 
-    // Les commandes pour les boutons de sélection de tours
+    // "ObservableCollection" : une liste qui prévient la Vue toute seule
+    // quand on ajoute ou retire un élément (pas besoin d'OnPropertyChanged).
+    public ObservableCollection<TileViewModel> Tiles { get; } = new ObservableCollection<TileViewModel>();
+    public ObservableCollection<EnemyViewModel> Enemies { get; } = new ObservableCollection<EnemyViewModel>();
+    public ObservableCollection<TowerViewModel> Towers { get; } = new ObservableCollection<TowerViewModel>();
+
+    // Les boutons de choix du type de tour
     public RelayCommand SelectBasicTowerCommand { get; }
     public RelayCommand SelectCannonTowerCommand { get; }
     public RelayCommand SelectFrostTowerCommand { get; }
 
-    public int MapWidth { get; }
+    // Les boutons du panneau de la tour sélectionnée
+    public RelayCommand UpgradeTowerCommand { get; }
+    public RelayCommand SellTowerCommand { get; }
 
+    // Les dimensions de la carte, pour la Vue
+    public int MapWidth { get; }
     public double MapPixelWidth { get; }
     public double MapPixelHeight { get; }
 
-    // Les prix des tours, affichés sur les boutons (provisoire, en attendant le panneau des tours)
+    // Les prix affichés sur les boutons.
+    // On crée une tour "pour voir" (jamais construite) juste pour lire son prix.
     public int BasicCost
     {
         get
@@ -61,7 +77,6 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
-    // Le type de tour sélectionné, pour la Vue
     public string SelectedTowerType
     {
         get
@@ -70,7 +85,7 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
-    // L'or du joueur, lu directement dans l'économie
+    // L'or vient du Model : on le relit à chaque fois, il faut juste prévenir la Vue quand il change
     public int Gold
     {
         get
@@ -79,42 +94,62 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
+    // La tour sélectionnée, lue par le panneau (SelectedTower.Title, SelectedTower.Damage...)
+    public TowerViewModel? SelectedTower
+    {
+        get
+        {
+            return selectedTower;
+        }
+    }
+
+    // Vrai si une tour est sélectionnée → le panneau s'affiche (IsVisible dans le XAML)
+    public bool HasSelectedTower
+    {
+        get
+        {
+            return selectedTower != null;
+        }
+    }
+
     public MainViewModel()
     {
-        // ----- 0. Les commandes des boutons de sélection -----
+        // Relier chaque commande à la méthode qu'elle appelle quand on clique
         SelectBasicTowerCommand = new RelayCommand(SelectBasicTower);
         SelectCannonTowerCommand = new RelayCommand(SelectCannonTower);
         SelectFrostTowerCommand = new RelayCommand(SelectFrostTower);
+        UpgradeTowerCommand = new RelayCommand(UpgradeSelectedTower);
+        SellTowerCommand = new RelayCommand(SellSelectedTower);
 
-        // ----- 1. La carte -----
-        string filePath;
-        filePath = Path.Combine(AppContext.BaseDirectory, "Models", "Maps", "map1.txt");
+        // 1. Charger la carte.
+        // "AppContext.BaseDirectory" = le dossier où se trouve le .exe ;
+        // "Path.Combine" assemble les morceaux du chemin avec le bon séparateur (\ ou /).
+        string mapPath;
+        mapPath = Path.Combine(AppContext.BaseDirectory, "Models", "Maps", "map1.txt");
 
         MapLoader loader;
         loader = new MapLoader();
 
         Map map;
-        map = loader.Load(filePath);
+        map = loader.Load(mapPath);
 
         MapWidth = map.Width;
         MapPixelWidth = map.Width * TileSize;
         MapPixelHeight = map.Height * TileSize;
 
-        // ----- 2. L'économie et les tours -----
+        // 2. L'économie et les tours
         economy = new Economy(100);
         towerManager = new TowerManager(map, economy);
-        Towers = new ObservableCollection<TowerViewModel>();
 
-        // ----- 3. Les cases -----
-        Tiles = new ObservableCollection<TileViewModel>();
-
-        for (int y = 0; y < map.Height; y = y + 1)
+        // 3. Les cases, ligne par ligne (y), puis case par case (x)
+        for (int y = 0; y < map.Height; y++)
         {
-            for (int x = 0; x < map.Width; x = x + 1)
+            for (int x = 0; x < map.Width; x++)
             {
                 Tile tile;
                 tile = map.GetTile(x, y);
 
+                // OnTileClicked est passée en paramètre : la case l'appellera quand on clique dessus
                 TileViewModel tileViewModel;
                 tileViewModel = new TileViewModel(tile, OnTileClicked);
 
@@ -122,18 +157,20 @@ public partial class MainViewModel : ViewModelBase
             }
         }
 
-        // ----- 4. Le chemin des ennemis -----
+        // 4. Le chemin que suivent les ennemis
         PathFinder pathFinder;
         pathFinder = new PathFinder();
 
         EnemyPath path;
         path = pathFinder.FindPath(map);
 
-        // ----- 5. Les ennemis -----
+        // 5. Les ennemis.
+        // "+=" : abonne OnEnemyKilled à l'événement EnemyKilled (pattern Observer) :
+        // l'EnemyManager l'appellera tout seul à chaque mort d'ennemi.
         enemyManager = new EnemyManager();
         enemyManager.EnemyKilled += OnEnemyKilled;
-        Enemies = new ObservableCollection<EnemyViewModel>();
 
+        // Ennemi de test (sera remplacé par les vagues)
         Enemy enemy;
         enemy = new TankEnemy(path);
 
@@ -144,21 +181,22 @@ public partial class MainViewModel : ViewModelBase
 
         Enemies.Add(enemyViewModel);
 
-        // ----- 6. La boucle de jeu -----
+        // 6. La boucle de jeu : le timer appelle OnTick toutes les FrameTime secondes
         timer = new DispatcherTimer();
         timer.Interval = TimeSpan.FromSeconds(FrameTime);
         timer.Tick += OnTick;
         timer.Start();
     }
 
-    // Appelée par l'EnemyManager quand un ennemi meurt (pattern Observer)
+    // Appelée par l'EnemyManager quand un ennemi meurt (événement EnemyKilled)
     private void OnEnemyKilled(Enemy enemy)
     {
         economy.Add(enemy.Reward);
         OnPropertyChanged(nameof(Gold));
     }
 
-    // Change le type de tour sélectionné et prévient la Vue
+    // ───────────── Choix du type de tour à construire ─────────────
+
     private void SelectTowerType(string towerType)
     {
         selectedTowerType = towerType;
@@ -180,25 +218,109 @@ public partial class MainViewModel : ViewModelBase
         SelectTowerType("FrostTower");
     }
 
-    // Appelée par une case quand on clique dessus
-    private void OnTileClicked(TileViewModel tileViewModel)
+    // ───────────── Clic sur une case ─────────────
+
+    // Un clic sur une case sélectionne la tour qui s'y trouve, ou construit si la case est libre
+    private void OnTileClicked(TileViewModel tile)
     {
-        BuildTower(tileViewModel.X, tileViewModel.Y);
+        Position position;
+        position = new Position(tile.X, tile.Y);
+
+        // Y a-t-il déjà une tour sur cette case ? (null si non)
+        Tower? tower;
+        tower = towerManager.GetTowerAt(position);
+
+        if (tower != null)
+        {
+            SelectTower(FindTowerViewModel(tower));
+        }
+        else
+        {
+            SelectTower(null);
+            BuildTower(tile.X, tile.Y);
+        }
     }
 
-    // Essaie de construire une tour sur la case (x, y)
+    // Retrouve le TowerViewModel qui représente cette tour du Model.
+    // "==" entre deux objets (des classes) : vrai si c'est le MÊME objet en mémoire.
+    private TowerViewModel? FindTowerViewModel(Tower tower)
+    {
+        foreach (TowerViewModel towerViewModel in Towers)
+        {
+            if (towerViewModel.Tower == tower)
+            {
+                return towerViewModel;
+            }
+        }
+        return null;
+    }
+
+    // Change la sélection (null = désélectionner) et prévient la Vue
+    private void SelectTower(TowerViewModel? tower)
+    {
+        selectedTower = tower;
+        OnPropertyChanged(nameof(SelectedTower));
+        OnPropertyChanged(nameof(HasSelectedTower));
+    }
+
+    // ───────────── Panneau de la tour sélectionnée ─────────────
+
+    // Bouton "Améliorer"
+    private void UpgradeSelectedTower()
+    {
+        if (selectedTower == null)
+        {
+            return;
+        }
+
+        // Upgrade renvoie false s'il n'y a pas assez d'or
+        bool upgraded;
+        upgraded = towerManager.Upgrade(selectedTower.Tower);
+
+        if (upgraded)
+        {
+            selectedTower.Refresh();           // le panneau affiche les nouvelles stats
+            OnPropertyChanged(nameof(Gold));   // l'amélioration a coûté de l'or
+        }
+    }
+
+    // Bouton "Revendre"
+    private void SellSelectedTower()
+    {
+        if (selectedTower == null)
+        {
+            return;
+        }
+
+        bool sold;
+        sold = towerManager.Sell(selectedTower.Tower);
+
+        if (sold)
+        {
+            // L'ordre compte : on retire AVANT de désélectionner,
+            // sinon selectedTower vaudrait déjà null et on ne retirerait rien.
+            Towers.Remove(selectedTower);      // le carré disparaît de la carte
+            SelectTower(null);                 // le panneau se cache
+            OnPropertyChanged(nameof(Gold));   // la revente a rapporté de l'or
+        }
+    }
+
+    // ───────────── Construction ─────────────
+
     private void BuildTower(int x, int y)
     {
         Position position;
         position = new Position(x, y);
 
+        // Pattern Factory : la factory crée le bon type de tour à partir de son nom
         Tower tower;
         tower = TowerFactory.CreateTower(selectedTowerType, position);
 
+        // Build renvoie false si la case n'est pas constructible ou s'il manque de l'or
         bool built;
         built = towerManager.Build(tower);
 
-        if (built == true)
+        if (built)
         {
             OnPropertyChanged(nameof(Gold));
 
@@ -209,7 +331,10 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
-    // Appelée automatiquement 30 fois par seconde par le timer
+    // ───────────── Boucle de jeu ─────────────
+
+    // Appelée 30 fois par seconde par le DispatcherTimer.
+    // "object? sender, EventArgs e" : la signature imposée par l'événement Tick (on ne s'en sert pas).
     private void OnTick(object? sender, EventArgs e)
     {
         // 1. Faire avancer les ennemis
@@ -221,8 +346,9 @@ public partial class MainViewModel : ViewModelBase
         // 3. Retirer du Model les ennemis morts ou arrivés
         enemyManager.RemoveFinishedEnemies();
 
-        // 4. Mettre à jour l'affichage, en partant de la fin
-        for (int i = Enemies.Count - 1; i >= 0; i = i - 1)
+        // 4. Mettre à jour l'affichage. On parcourt à l'envers : si on retire un élément,
+        //    les suivants ne se décalent pas sous nos pieds.
+        for (int i = Enemies.Count - 1; i >= 0; i--)
         {
             EnemyViewModel enemyViewModel;
             enemyViewModel = Enemies[i];
