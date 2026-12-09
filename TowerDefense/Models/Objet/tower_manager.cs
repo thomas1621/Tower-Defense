@@ -1,18 +1,21 @@
 using System.Collections.Generic;
 using TowerDefense.Models.Maps;
 
+
 namespace TowerDefense.Models.Objet;
 
 public class TowerManager
 {
     private readonly List<Tower> _towers = new List<Tower>();
     private readonly Map _map;
+    private readonly IWallet _wallet;
 
     public IReadOnlyList<Tower> Towers => _towers;
 
-    public TowerManager(Map map)
+    public TowerManager(Map map, IWallet wallet)
     {
         _map = map;
+        _wallet = wallet;
     }
 
     // Construit la tour si la case est constructible et libre
@@ -30,6 +33,10 @@ public class TowerManager
         {
             return false;
         }
+        if (!_wallet.TrySpend(tower.Cost))
+        {
+            return false;
+        }
 
         tile.Occupy();
         _towers.Add(tower);
@@ -43,5 +50,20 @@ public class TowerManager
         {
             tower.Update(deltaTime, enemies);
         }
+    }
+    public bool Sell(Tower tower)
+    {
+        if (!_towers.Remove(tower))
+        {
+            return false;
+        }
+        int x = (int)tower.Position.X;
+        int y = (int)tower.Position.Y;
+        if (_map.GetTile(x, y) is BuildableTile tile)
+        {
+            tile.Vacate();
+        }
+        _wallet.Add(tower.SellValue);
+        return true;
     }
 }

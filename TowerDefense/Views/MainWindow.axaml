@@ -22,11 +22,22 @@
                     HorizontalAlignment="Center"
                     Spacing="10"
                     Margin="10">
-            <Button Content="Basique" Command="{Binding SelectBasicTowerCommand}" />
-            <Button Content="Sniper" Command="{Binding SelectSniperTowerCommand}" />
-            <Button Content="Rapide" Command="{Binding SelectRapidFireTowerCommand}" />
+            <Button Command="{Binding SelectBasicTowerCommand}">
+            <TextBlock Text="{Binding BasicCost, StringFormat='Basique ({0} or)'}" />
+            </Button>
+            <Button Command="{Binding SelectSniperTowerCommand}">
+             <TextBlock Text="{Binding SniperCost, StringFormat='Sniper ({0} or)'}" />
+            </Button>
+            <Button Command="{Binding SelectRapidFireTowerCommand}">
+            <TextBlock Text="{Binding RapidFireCost, StringFormat='Rapide ({0} or)'}" />
+            </Button>
             <TextBlock Text="Tour sélectionnée :" VerticalAlignment="Center" Margin="20,0,0,0" />
             <TextBlock Text="{Binding SelectedTowerType}" VerticalAlignment="Center" FontWeight="Bold" />
+              <TextBlock Text="{Binding Gold, StringFormat='Or : {0}'}"
+               VerticalAlignment="Center"
+               FontWeight="Bold"
+               Foreground="Gold"
+               Margin="20,0,0,0" />
         </StackPanel>
 
         <!-- LE RESTE DE LA FENÊTRE : la carte (inchangée) -->

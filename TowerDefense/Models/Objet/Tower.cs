@@ -11,6 +11,7 @@ public abstract class Tower
     public double Damage { get; }
     public double FireRate { get; }
     public int Cost { get; }
+    public int SellValue => (int)(Cost * 0.75); // 75% of the cost
     public IStrategy Strategy { get; set; } = new FirstStrategy();
     protected Tower(Position position, double range, double damage, double fireRate, int cost)
     {
