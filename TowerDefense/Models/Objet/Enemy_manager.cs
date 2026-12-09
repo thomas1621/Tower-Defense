@@ -1,11 +1,15 @@
 using System.Collections.Generic;
 using TowerDefense.Models.Maps;
+using System;
 
 namespace TowerDefense.Models.Objet;
 
 public class EnemyManager
 {
     private List<Enemy> enemies;
+    public event Action<Enemy>? EnemyKilled;
+    public event Action<Enemy>? EnemyReachedBase;
+
 
     public EnemyManager()
     {
@@ -29,9 +33,15 @@ public class EnemyManager
         for (int i = enemies.Count - 1; i >= 0; i = i - 1)
         {
             Enemy enemy = enemies[i];
-            if (enemy.IsDead || enemy.HasReachedEnd)
+            if (enemy.IsDead)
             {
                 enemies.RemoveAt(i);
+                EnemyKilled?.Invoke(enemy);
+            }
+            else if (enemy.HasReachedEnd)
+            {
+                enemies.RemoveAt(i);
+                EnemyReachedBase?.Invoke(enemy);
             }
         }
     }

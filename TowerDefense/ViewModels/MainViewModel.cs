@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TowerDefense.Models.Maps;
 using TowerDefense.Models.Objet;
+using TowerDefense.Models;
 
 namespace TowerDefense.ViewModels;
 
@@ -19,11 +20,17 @@ public partial class MainViewModel : ViewModelBase
     private TowerManager towerManager;
     private DispatcherTimer timer;
     private string selectedTowerType = "BasicTower";
+    private Economy economy;
+
+    [ObservableProperty]
+    private int gold;
 
     public ObservableCollection<TileViewModel> Tiles { get; }
     public ObservableCollection<EnemyViewModel> Enemies { get; }
     public ObservableCollection<TowerViewModel> Towers { get; }
-
+    public int BasicCost => new BasicTower(new Position(0, 0)).Cost;
+    public int SniperCost => new SniperTower(new Position(0, 0)).Cost;
+    public int RapidFireCost => new RapidFireTower(new Position(0, 0)).Cost;
     // Commandes pour les boutons de sélection de tours
     public RelayCommand SelectBasicTowerCommand { get; }
     public RelayCommand SelectSniperTowerCommand { get; }
@@ -64,7 +71,9 @@ public partial class MainViewModel : ViewModelBase
         MapPixelHeight = map.Height * TileSize;
 
         //  Les tours
-        towerManager = new TowerManager(map);
+        economy = new Economy(startingGold: 10);
+        Gold = economy.Gold;
+        towerManager = new TowerManager(map, economy);
         Towers = new ObservableCollection<TowerViewModel>();
 
         // Les cases 
@@ -93,6 +102,11 @@ public partial class MainViewModel : ViewModelBase
 
         //  Les ennemis 
         enemyManager = new EnemyManager();
+        enemyManager.EnemyKilled += enemy =>
+        {
+            economy.Add(enemy.Reward);
+            Gold = economy.Gold;
+        };
         Enemies = new ObservableCollection<EnemyViewModel>();
 
         Enemy enemy;
@@ -154,6 +168,7 @@ public partial class MainViewModel : ViewModelBase
 
         if (built == true)
         {
+            Gold = economy.Gold;
             TowerViewModel towerViewModel;
             towerViewModel = new TowerViewModel(tower);
 
