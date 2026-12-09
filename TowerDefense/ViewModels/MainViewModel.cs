@@ -4,9 +4,9 @@ using System.IO;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using TowerDefense.Models;
 using TowerDefense.Models.Maps;
 using TowerDefense.Models.Objet;
-using TowerDefense.Models;
 
 namespace TowerDefense.ViewModels;
 
@@ -19,27 +19,48 @@ public partial class MainViewModel : ViewModelBase
     private EnemyManager enemyManager;
     private TowerManager towerManager;
     private DispatcherTimer timer;
-    private string selectedTowerType = "BasicTower";
     private Economy economy;
-
-    [ObservableProperty]
-    private int gold;
+    private string selectedTowerType = "BasicTower";
 
     public ObservableCollection<TileViewModel> Tiles { get; }
     public ObservableCollection<EnemyViewModel> Enemies { get; }
     public ObservableCollection<TowerViewModel> Towers { get; }
-    public int BasicCost => new BasicTower(new Position(0, 0)).Cost;
-    public int SniperCost => new SniperTower(new Position(0, 0)).Cost;
-    public int RapidFireCost => new RapidFireTower(new Position(0, 0)).Cost;
-    // Commandes pour les boutons de sélection de tours
+
+    // Les commandes pour les boutons de sélection de tours
     public RelayCommand SelectBasicTowerCommand { get; }
-    public RelayCommand SelectSniperTowerCommand { get; }
-    public RelayCommand SelectRapidFireTowerCommand { get; }
+    public RelayCommand SelectCannonTowerCommand { get; }
+    public RelayCommand SelectFrostTowerCommand { get; }
 
     public int MapWidth { get; }
 
     public double MapPixelWidth { get; }
     public double MapPixelHeight { get; }
+
+    // Les prix des tours, affichés sur les boutons (provisoire, en attendant le panneau des tours)
+    public int BasicCost
+    {
+        get
+        {
+            return TowerFactory.CreateTower("BasicTower", new Position(0, 0)).Cost;
+        }
+    }
+
+    public int CannonCost
+    {
+        get
+        {
+            return TowerFactory.CreateTower("CannonTower", new Position(0, 0)).Cost;
+        }
+    }
+
+    public int FrostCost
+    {
+        get
+        {
+            return TowerFactory.CreateTower("FrostTower", new Position(0, 0)).Cost;
+        }
+    }
+
     // Le type de tour sélectionné, pour la Vue
     public string SelectedTowerType
     {
@@ -49,14 +70,23 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
+    // L'or du joueur, lu directement dans l'économie
+    public int Gold
+    {
+        get
+        {
+            return economy.Gold;
+        }
+    }
+
     public MainViewModel()
     {
-        // Les commandes des boutons de sélection 
+        // ----- 0. Les commandes des boutons de sélection -----
         SelectBasicTowerCommand = new RelayCommand(SelectBasicTower);
-        SelectSniperTowerCommand = new RelayCommand(SelectSniperTower);
-        SelectRapidFireTowerCommand = new RelayCommand(SelectRapidFireTower);
+        SelectCannonTowerCommand = new RelayCommand(SelectCannonTower);
+        SelectFrostTowerCommand = new RelayCommand(SelectFrostTower);
 
-        //  La carte
+        // ----- 1. La carte -----
         string filePath;
         filePath = Path.Combine(AppContext.BaseDirectory, "Models", "Maps", "map1.txt");
 
@@ -70,13 +100,12 @@ public partial class MainViewModel : ViewModelBase
         MapPixelWidth = map.Width * TileSize;
         MapPixelHeight = map.Height * TileSize;
 
-        //  Les tours
-        economy = new Economy(startingGold: 10);
-        Gold = economy.Gold;
+        // ----- 2. L'économie et les tours -----
+        economy = new Economy(100);
         towerManager = new TowerManager(map, economy);
         Towers = new ObservableCollection<TowerViewModel>();
 
-        // Les cases 
+        // ----- 3. Les cases -----
         Tiles = new ObservableCollection<TileViewModel>();
 
         for (int y = 0; y < map.Height; y = y + 1)
@@ -93,20 +122,16 @@ public partial class MainViewModel : ViewModelBase
             }
         }
 
-        //  Le chemin des ennemis 
+        // ----- 4. Le chemin des ennemis -----
         PathFinder pathFinder;
         pathFinder = new PathFinder();
 
         EnemyPath path;
         path = pathFinder.FindPath(map);
 
-        //  Les ennemis 
+        // ----- 5. Les ennemis -----
         enemyManager = new EnemyManager();
-        enemyManager.EnemyKilled += enemy =>
-        {
-            economy.Add(enemy.Reward);
-            Gold = economy.Gold;
-        };
+        enemyManager.EnemyKilled += OnEnemyKilled;
         Enemies = new ObservableCollection<EnemyViewModel>();
 
         Enemy enemy;
@@ -119,11 +144,18 @@ public partial class MainViewModel : ViewModelBase
 
         Enemies.Add(enemyViewModel);
 
-        //  La boucle de jeu
+        // ----- 6. La boucle de jeu -----
         timer = new DispatcherTimer();
         timer.Interval = TimeSpan.FromSeconds(FrameTime);
         timer.Tick += OnTick;
         timer.Start();
+    }
+
+    // Appelée par l'EnemyManager quand un ennemi meurt (pattern Observer)
+    private void OnEnemyKilled(Enemy enemy)
+    {
+        economy.Add(enemy.Reward);
+        OnPropertyChanged(nameof(Gold));
     }
 
     // Change le type de tour sélectionné et prévient la Vue
@@ -138,14 +170,14 @@ public partial class MainViewModel : ViewModelBase
         SelectTowerType("BasicTower");
     }
 
-    private void SelectSniperTower()
+    private void SelectCannonTower()
     {
-        SelectTowerType("SniperTower");
+        SelectTowerType("CannonTower");
     }
 
-    private void SelectRapidFireTower()
+    private void SelectFrostTower()
     {
-        SelectTowerType("RapidFireTower");
+        SelectTowerType("FrostTower");
     }
 
     // Appelée par une case quand on clique dessus
@@ -168,7 +200,8 @@ public partial class MainViewModel : ViewModelBase
 
         if (built == true)
         {
-            Gold = economy.Gold;
+            OnPropertyChanged(nameof(Gold));
+
             TowerViewModel towerViewModel;
             towerViewModel = new TowerViewModel(tower);
 

@@ -13,34 +13,39 @@
         <vm:MainViewModel />
     </Design.DataContext>
 
-    <!-- NOUVEAU : un DockPanel qui partage la fenêtre en deux zones -->
+    <!-- Le DockPanel partage la fenêtre : la colonne à droite, la carte dans le reste -->
     <DockPanel>
 
-        <!-- ZONE DU HAUT : le choix de la tour -->
-        <StackPanel DockPanel.Dock="Top"
-                    Orientation="Horizontal"
-                    HorizontalAlignment="Center"
+        <!-- COLONNE DE DROITE : l'or et le choix de la tour -->
+        <StackPanel DockPanel.Dock="Right"
+                    Orientation="Vertical"
+                    Width="200"
                     Spacing="10"
                     Margin="10">
-            <Button Command="{Binding SelectBasicTowerCommand}">
-            <TextBlock Text="{Binding BasicCost, StringFormat='Basique ({0} or)'}" />
+
+            <TextBlock Text="{Binding Gold, StringFormat='Or : {0}'}"
+                       FontWeight="Bold"
+                       FontSize="18"
+                       Foreground="DarkGoldenrod" />
+
+            <TextBlock Text="Choisir une tour :" Margin="0,10,0,0" />
+
+            <Button HorizontalAlignment="Stretch" Command="{Binding SelectBasicTowerCommand}">
+                <TextBlock Text="{Binding BasicCost, StringFormat='Basique ({0} or)'}" />
             </Button>
-            <Button Command="{Binding SelectSniperTowerCommand}">
-             <TextBlock Text="{Binding SniperCost, StringFormat='Sniper ({0} or)'}" />
+            <Button HorizontalAlignment="Stretch" Command="{Binding SelectCannonTowerCommand}">
+                <TextBlock Text="{Binding CannonCost, StringFormat='Canon ({0} or)'}" />
             </Button>
-            <Button Command="{Binding SelectRapidFireTowerCommand}">
-            <TextBlock Text="{Binding RapidFireCost, StringFormat='Rapide ({0} or)'}" />
+            <Button HorizontalAlignment="Stretch" Command="{Binding SelectFrostTowerCommand}">
+                <TextBlock Text="{Binding FrostCost, StringFormat='Glace ({0} or)'}" />
             </Button>
-            <TextBlock Text="Tour sélectionnée :" VerticalAlignment="Center" Margin="20,0,0,0" />
-            <TextBlock Text="{Binding SelectedTowerType}" VerticalAlignment="Center" FontWeight="Bold" />
-              <TextBlock Text="{Binding Gold, StringFormat='Or : {0}'}"
-               VerticalAlignment="Center"
-               FontWeight="Bold"
-               Foreground="Gold"
-               Margin="20,0,0,0" />
+
+            <TextBlock Text="Tour sélectionnée :" Margin="0,10,0,0" />
+            <TextBlock Text="{Binding SelectedTowerType}" FontWeight="Bold" />
+
         </StackPanel>
 
-        <!-- LE RESTE DE LA FENÊTRE : la carte (inchangée) -->
+        <!-- LE RESTE DE LA FENÊTRE : la carte -->
         <Viewbox Stretch="Uniform" Margin="20">
 
             <Grid>

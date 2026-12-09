@@ -6,9 +6,13 @@ namespace TowerDefense.ViewModels;
 
 public class TowerViewModel : ViewModelBase
 {
+    // Taille d'une case en pixels
     private const double TileSize = 40;
+
+    // Côté du carré qui représente la tour
     private const double Size = 20;
 
+    // La tour du Model que ce ViewModel représente
     private Tower tower;
 
     public TowerViewModel(Tower tower)
@@ -16,6 +20,7 @@ public class TowerViewModel : ViewModelBase
         this.tower = tower;
     }
 
+    // La taille du carré, pour la Vue
     public double Diameter
     {
         get
@@ -24,6 +29,7 @@ public class TowerViewModel : ViewModelBase
         }
     }
 
+    // Position horizontale du coin haut-gauche du carré, en pixels
     public double X
     {
         get
@@ -41,6 +47,7 @@ public class TowerViewModel : ViewModelBase
         }
     }
 
+    // Position verticale du coin haut-gauche du carré, en pixels
     public double Y
     {
         get
@@ -58,6 +65,7 @@ public class TowerViewModel : ViewModelBase
         }
     }
 
+    // La couleur selon le type de tour
     public string Color
     {
         get
@@ -66,13 +74,13 @@ public class TowerViewModel : ViewModelBase
             {
                 return "DarkCyan";
             }
-            else if (tower is SniperTower)
+            else if (tower is CannonTower)
             {
-                return "Pink";
+                return "Black";
             }
-            else if (tower is RapidFireTower)
+            else if (tower is FrostTower)
             {
-                return "Orange";
+                return "DeepSkyBlue";
             }
             else
             {
