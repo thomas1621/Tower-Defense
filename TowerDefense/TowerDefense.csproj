@@ -22,7 +22,7 @@
     </PackageReference>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <None Include="Models\Maps\map1.txt" CopyToOutputDirectory="PreserveNewest" />
-   
+    <None Include="Models\Waves\waves.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

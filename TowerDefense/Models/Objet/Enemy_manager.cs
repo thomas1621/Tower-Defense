@@ -9,6 +9,7 @@ public class EnemyManager
     private List<Enemy> enemies;
     public event Action<Enemy>? EnemyKilled;
     public event Action<Enemy>? EnemyReachedBase;
+    public bool HasEnemies => enemies.Count > 0;
 
 
     public EnemyManager()
