@@ -9,7 +9,7 @@ using TowerDefense.Models.Objet;
 
 namespace TowerDefense.ViewModels;
 
-// Le ViewModel principal : fait le lien entre le Model (carte, tours, ennemis, or)
+// Le ViewModel principal : fait le lien entre le Model (carte, tours, ennemis, or, base)
 // et la Vue (MainWindow.axaml). Contient aussi la boucle de jeu.
 public class MainViewModel : ViewModelBase
 {
@@ -23,6 +23,9 @@ public class MainViewModel : ViewModelBase
     private TowerManager towerManager;
     private DispatcherTimer timer;
     private Economy economy;
+
+    // La base du joueur (ses PV)
+    private PlayerBase playerBase;
 
     // Le type de tour qu'on construira au prochain clic sur une case libre
     private string selectedTowerType = "BasicTower";
@@ -94,6 +97,15 @@ public class MainViewModel : ViewModelBase
         }
     }
 
+    // Les PV de la base, pour la Vue (même principe que Gold)
+    public int BaseHealth
+    {
+        get
+        {
+            return playerBase.Health;
+        }
+    }
+
     // La tour sélectionnée, lue par le panneau (SelectedTower.Title, SelectedTower.Damage...)
     public TowerViewModel? SelectedTower
     {
@@ -137,8 +149,11 @@ public class MainViewModel : ViewModelBase
         MapPixelWidth = map.Width * TileSize;
         MapPixelHeight = map.Height * TileSize;
 
-        // 2. L'économie et les tours
+        // 2. L'économie, la base et les tours.
+        // Pas de type devant : on remplit les ATTRIBUTS déjà déclarés en haut de la classe.
+        // (Écrire "PlayerBase playerBase = ..." créerait une variable locale qui cache l'attribut.)
         economy = new Economy(100);
+        playerBase = new PlayerBase(25);
         towerManager = new TowerManager(map, economy);
 
         // 3. Les cases, ligne par ligne (y), puis case par case (x)
@@ -165,10 +180,12 @@ public class MainViewModel : ViewModelBase
         path = pathFinder.FindPath(map);
 
         // 5. Les ennemis.
-        // "+=" : abonne OnEnemyKilled à l'événement EnemyKilled (pattern Observer) :
-        // l'EnemyManager l'appellera tout seul à chaque mort d'ennemi.
+        // "+=" : abonne une méthode à un événement (pattern Observer) :
+        // l'EnemyManager l'appellera tout seul au bon moment.
+        // Les deux événements sont des Action<Enemy> → les méthodes doivent être "void Xxx(Enemy enemy)".
         enemyManager = new EnemyManager();
         enemyManager.EnemyKilled += OnEnemyKilled;
+        enemyManager.EnemyReachedBase += OnEnemyReachedBase;
 
         // Ennemi de test (sera remplacé par les vagues)
         Enemy enemy;
@@ -193,6 +210,22 @@ public class MainViewModel : ViewModelBase
     {
         economy.Add(enemy.Reward);
         OnPropertyChanged(nameof(Gold));
+    }
+
+    // Appelée par l'EnemyManager quand un ennemi arrive au bout du chemin (événement EnemyReachedBase)
+    private void OnEnemyReachedBase(Enemy enemy)
+    {
+        // C'est la BASE qui encaisse les dégâts de l'ennemi
+        playerBase.TakeDamage(enemy.BaseDamage);
+
+        // "BaseHealth" (et pas "Health") : c'est le nom auquel la Vue est liée
+        OnPropertyChanged(nameof(BaseHealth));
+
+        // Défaite : pour l'instant on fige la partie (écran de défaite plus tard)
+        if (playerBase.IsDestroyed)
+        {
+            timer.Stop();
+        }
     }
 
     // ───────────── Choix du type de tour à construire ─────────────
@@ -344,6 +377,7 @@ public class MainViewModel : ViewModelBase
         towerManager.Update(FrameTime, enemyManager);
 
         // 3. Retirer du Model les ennemis morts ou arrivés
+        //    (c'est ici que EnemyKilled / EnemyReachedBase sont déclenchés)
         enemyManager.RemoveFinishedEnemies();
 
         // 4. Mettre à jour l'affichage. On parcourt à l'envers : si on retire un élément,
