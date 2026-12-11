@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using TowerDefense.Models;
 using TowerDefense.Models.Maps;
 using TowerDefense.Models.Objet;
+using TowerDefense.Models.Waves;
 
 namespace TowerDefense.ViewModels;
 
@@ -23,6 +24,7 @@ public class MainViewModel : ViewModelBase
     private TowerManager towerManager;
     private DispatcherTimer timer;
     private Economy economy;
+    private WaveManager waveManager;
 
     // Le type de tour qu'on construira au prochain clic sur une case libre
     private string selectedTowerType = "BasicTower";
@@ -91,6 +93,24 @@ public class MainViewModel : ViewModelBase
         get
         {
             return economy.Gold;
+        }
+    }
+    // Le texte des vagues affiché à l'écran
+    public string WaveText
+    {
+        get
+        {
+            switch (waveManager.State)
+            {
+                case WaveState.Countdown:
+                    int seconds = (int)Math.Ceiling(waveManager.CountdownRemaining);
+                    return "Vague " + (waveManager.CurrentWave + 1) + " / " + waveManager.TotalWaves
+                           + " dans " + seconds + " s";
+                case WaveState.Finished:
+                    return "Toutes les vagues sont terminées !";
+                default:
+                    return "Vague " + waveManager.CurrentWave + " / " + waveManager.TotalWaves;
+            }
         }
     }
 
@@ -169,17 +189,15 @@ public class MainViewModel : ViewModelBase
         // l'EnemyManager l'appellera tout seul à chaque mort d'ennemi.
         enemyManager = new EnemyManager();
         enemyManager.EnemyKilled += OnEnemyKilled;
+        // Les vagues, lues depuis le fichier waves.json
+        string wavesPath;
+        wavesPath = Path.Combine(AppContext.BaseDirectory, "Models", "Waves", "waves.json");
 
-        // Ennemi de test (sera remplacé par les vagues)
-        Enemy enemy;
-        enemy = new TankEnemy(path);
+        WaveConfig waveConfig;
+        waveConfig = new WaveLoader().Load(wavesPath);
 
-        enemyManager.AddEnemy(enemy);
-
-        EnemyViewModel enemyViewModel;
-        enemyViewModel = new EnemyViewModel(enemy);
-
-        Enemies.Add(enemyViewModel);
+        waveManager = new WaveManager(waveConfig, EnemyFactory.CreateDefault(), path, enemyManager);
+        waveManager.EnemySpawned += OnEnemySpawned;
 
         // 6. La boucle de jeu : le timer appelle OnTick toutes les FrameTime secondes
         timer = new DispatcherTimer();
@@ -193,6 +211,11 @@ public class MainViewModel : ViewModelBase
     {
         economy.Add(enemy.Reward);
         OnPropertyChanged(nameof(Gold));
+    }
+    // Appelée par le WaveManager à chaque apparition d'un ennemi
+    private void OnEnemySpawned(Enemy enemy)
+    {
+        Enemies.Add(new EnemyViewModel(enemy));
     }
 
     // ───────────── Choix du type de tour à construire ─────────────
@@ -337,6 +360,8 @@ public class MainViewModel : ViewModelBase
     // "object? sender, EventArgs e" : la signature imposée par l'événement Tick (on ne s'en sert pas).
     private void OnTick(object? sender, EventArgs e)
     {
+        waveManager.Update(FrameTime);
+        OnPropertyChanged(nameof(WaveText));
         // 1. Faire avancer les ennemis
         enemyManager.Update(FrameTime);
 
