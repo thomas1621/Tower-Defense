@@ -6,10 +6,11 @@ using CommunityToolkit.Mvvm.Input;
 using TowerDefense.Models;
 using TowerDefense.Models.Maps;
 using TowerDefense.Models.Objet;
+using TowerDefense.Models.Waves;
 
 namespace TowerDefense.ViewModels;
 
-// Le ViewModel principal : fait le lien entre le Model (carte, tours, ennemis, or, base)
+// Le ViewModel principal : fait le lien entre le Model (carte, tours, ennemis, or, base, vagues)
 // et la Vue (MainWindow.axaml). Contient aussi la boucle de jeu.
 public class MainViewModel : ViewModelBase
 {
@@ -23,6 +24,9 @@ public class MainViewModel : ViewModelBase
     private TowerManager towerManager;
     private DispatcherTimer timer;
     private Economy economy;
+
+    // Gère l'enchaînement des vagues (compte à rebours, apparition des ennemis)
+    private WaveManager waveManager;
 
     // La base du joueur (ses PV)
     private PlayerBase playerBase;
@@ -94,6 +98,32 @@ public class MainViewModel : ViewModelBase
         get
         {
             return economy.Gold;
+        }
+    }
+
+    // Le texte des vagues affiché à l'écran, selon l'état du WaveManager
+    public string WaveText
+    {
+        get
+        {
+            switch (waveManager.State)
+            {
+                // Entre deux vagues : "Vague 2 / 5 dans 3 s"
+                case WaveState.Countdown:
+                    // "Math.Ceiling" arrondit vers le HAUT (2,1 s → 3 s) : le compteur n'affiche jamais 0 trop tôt
+                    int seconds;
+                    seconds = (int)Math.Ceiling(waveManager.CountdownRemaining);
+                    return "Vague " + (waveManager.CurrentWave + 1) + " / " + waveManager.TotalWaves
+                           + " dans " + seconds + " s";
+
+                // Plus aucune vague à lancer
+                case WaveState.Finished:
+                    return "Toutes les vagues sont terminées !";
+
+                // Pendant une vague : "Vague 2 / 5"
+                default:
+                    return "Vague " + waveManager.CurrentWave + " / " + waveManager.TotalWaves;
+            }
         }
     }
 
@@ -187,18 +217,21 @@ public class MainViewModel : ViewModelBase
         enemyManager.EnemyKilled += OnEnemyKilled;
         enemyManager.EnemyReachedBase += OnEnemyReachedBase;
 
-        // Ennemi de test (sera remplacé par les vagues)
-        Enemy enemy;
-        enemy = new TankEnemy(path);
+        // 6. Les vagues, lues depuis le fichier waves.json
+        string wavesPath;
+        wavesPath = Path.Combine(AppContext.BaseDirectory, "Models", "Waves", "waves.json");
 
-        enemyManager.AddEnemy(enemy);
+        WaveConfig waveConfig;
+        waveConfig = new WaveLoader().Load(wavesPath);
 
-        EnemyViewModel enemyViewModel;
-        enemyViewModel = new EnemyViewModel(enemy);
+        // Le WaveManager reçoit : la config des vagues, la factory d'ennemis (pattern Factory),
+        // le chemin, et l'EnemyManager où il ajoute les ennemis créés
+        waveManager = new WaveManager(waveConfig, EnemyFactory.CreateDefault(), path, enemyManager);
 
-        Enemies.Add(enemyViewModel);
+        // À chaque ennemi créé par une vague, on ajoute son ViewModel pour l'afficher
+        waveManager.EnemySpawned += OnEnemySpawned;
 
-        // 6. La boucle de jeu : le timer appelle OnTick toutes les FrameTime secondes
+        // 7. La boucle de jeu : le timer appelle OnTick toutes les FrameTime secondes
         timer = new DispatcherTimer();
         timer.Interval = TimeSpan.FromSeconds(FrameTime);
         timer.Tick += OnTick;
@@ -210,6 +243,15 @@ public class MainViewModel : ViewModelBase
     {
         economy.Add(enemy.Reward);
         OnPropertyChanged(nameof(Gold));
+    }
+
+    // Appelée par le WaveManager à chaque apparition d'un ennemi (événement EnemySpawned)
+    private void OnEnemySpawned(Enemy enemy)
+    {
+        EnemyViewModel enemyViewModel;
+        enemyViewModel = new EnemyViewModel(enemy);
+
+        Enemies.Add(enemyViewModel);
     }
 
     // Appelée par l'EnemyManager quand un ennemi arrive au bout du chemin (événement EnemyReachedBase)
@@ -370,17 +412,21 @@ public class MainViewModel : ViewModelBase
     // "object? sender, EventArgs e" : la signature imposée par l'événement Tick (on ne s'en sert pas).
     private void OnTick(object? sender, EventArgs e)
     {
-        // 1. Faire avancer les ennemis
+        // 1. Les vagues : compte à rebours et apparition des ennemis
+        waveManager.Update(FrameTime);
+        OnPropertyChanged(nameof(WaveText));
+
+        // 2. Faire avancer les ennemis
         enemyManager.Update(FrameTime);
 
-        // 2. Faire tirer les tours
+        // 3. Faire tirer les tours
         towerManager.Update(FrameTime, enemyManager);
 
-        // 3. Retirer du Model les ennemis morts ou arrivés
+        // 4. Retirer du Model les ennemis morts ou arrivés
         //    (c'est ici que EnemyKilled / EnemyReachedBase sont déclenchés)
         enemyManager.RemoveFinishedEnemies();
 
-        // 4. Mettre à jour l'affichage. On parcourt à l'envers : si on retire un élément,
+        // 5. Mettre à jour l'affichage. On parcourt à l'envers : si on retire un élément,
         //    les suivants ne se décalent pas sous nos pieds.
         for (int i = Enemies.Count - 1; i >= 0; i--)
         {

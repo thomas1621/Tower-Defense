@@ -1,0 +1,10 @@
+{
+  "delayBetweenWaves": 10,
+  "waves": [
+    { "groups": [ { "type": "Fast", "count": 5, "interval": 1.0 } ] },
+    { "groups": [ { "type": "Fast", "count": 6, "interval": 0.8 }, { "type": "Flying", "count": 3, "interval": 1.2 } ] },
+    { "groups": [ { "type": "Tank", "count": 3, "interval": 2.5 }, { "type": "Fast", "count": 8, "interval": 0.6 } ] },
+    { "groups": [ { "type": "Flying", "count": 8, "interval": 0.8 }, { "type": "Tank", "count": 5, "interval": 2.0 } ] },
+    { "groups": [ { "type": "Tank", "count": 8, "interval": 1.5 }, { "type": "Flying", "count": 10, "interval": 0.6 }, { "type": "Fast", "count": 12, "interval": 0.4 } ] }
+  ]
+}
