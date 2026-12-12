@@ -8,7 +8,7 @@ public interface IStrategy
 
 }
 
-public class FirstStrategy : IStrategy
+public class FirstEnemyStrategy : IStrategy
 {
     public string Name => " Ennemy le plus proche de la sortie";
     public Enemy? chooseTarget(IReadOnlyList<Enemy> candidates)
@@ -24,7 +24,7 @@ public class FirstStrategy : IStrategy
         return best;
     }
 }
-public class SecondStrategy : IStrategy
+public class FastestEnemyStrategy : IStrategy
 {
     public string Name => " Ennemy le plus rapide ";
     public Enemy? chooseTarget(IReadOnlyList<Enemy> candidates)
@@ -40,7 +40,7 @@ public class SecondStrategy : IStrategy
         return best;
     }
 }
-public class ThirdStrategy : IStrategy
+public class StrongestEnemyStrategy : IStrategy
 {
     public string Name => " Ennemy avec le plus de pv ";
     public Enemy? chooseTarget(IReadOnlyList<Enemy> candidates)

@@ -31,7 +31,7 @@ public abstract class Tower
 
     // La stratégie de ciblage (pattern Strategy). "= new FirstStrategy()" : valeur par défaut.
     // "set" public : on peut la changer en cours de partie.
-    public IStrategy Strategy { get; set; } = new FirstStrategy();
+    public IStrategy Strategy { get; set; } = new FirstEnemyStrategy();
 
     // Le temps restant avant de pouvoir tirer à nouveau (recharge), en secondes
     private double _delay;
