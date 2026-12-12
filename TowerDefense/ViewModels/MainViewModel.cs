@@ -8,6 +8,7 @@ using TowerDefense.Models;
 using TowerDefense.Models.Maps;
 using TowerDefense.Models.Objet;
 using TowerDefense.Models.Waves;
+using TowerDefense.Models.Scores;
 
 namespace TowerDefense.ViewModels;
 
@@ -21,16 +22,22 @@ public class MainViewModel : ViewModelBase
     // Durée d'une image : 1/30 de seconde → 30 images par seconde
     private const double FrameTime = 1.0 / 30;
 
-    private EnemyManager enemyManager;
-    private TowerManager towerManager;
-    private DispatcherTimer timer;
-    private Economy economy;
+    private EnemyManager enemyManager = null!;
+    private TowerManager towerManager = null!;
+    private DispatcherTimer? timer;
+    private Economy economy = null!;
 
     // Gère l'enchaînement des vagues (compte à rebours, apparition des ennemis)
-    private WaveManager waveManager;
+    private WaveManager waveManager = null!;
 
     // La base du joueur (ses PV)
-    private PlayerBase playerBase;
+    private PlayerBase playerBase = null!;
+
+    // Les meilleurs scores (sauvegardés dans un fichier)
+    private ScoreManager scoreManager = null!;
+
+    // Le score de la partie qui vient de se terminer
+    private string finalScoreText = "";
 
     // Le type de tour qu'on construira au prochain clic sur une case libre
     private string selectedTowerType = "BasicTower";
@@ -38,7 +45,7 @@ public class MainViewModel : ViewModelBase
     // La stratégie de ciblage choisie par le joueur, appliquée à TOUTES les tours.
     // Pas de "new" ici : elle est remplie dans le constructeur avec Strategies[0],
     // pour que ce soit le MÊME objet que celui de la liste du menu déroulant.
-    private IStrategy selectedStrategy;
+    private IStrategy selectedStrategy = null!;
 
     // La tour construite sur laquelle on a cliqué.
     // "TowerViewModel?" : le "?" veut dire qu'elle peut valoir null (aucune tour sélectionnée).
@@ -72,11 +79,12 @@ public class MainViewModel : ViewModelBase
     // Les boutons du panneau de la tour sélectionnée
     public RelayCommand UpgradeTowerCommand { get; }
     public RelayCommand SellTowerCommand { get; }
+    public RelayCommand RestartCommand { get; }
 
     // Les dimensions de la carte, pour la Vue
-    public int MapWidth { get; }
-    public double MapPixelWidth { get; }
-    public double MapPixelHeight { get; }
+    public int MapWidth { get; private set; }
+    public double MapPixelWidth { get; private set; }
+    public double MapPixelHeight { get; private set; }
 
     // Les prix affichés sur les boutons.
     // On crée une tour "pour voir" (jamais construite) juste pour lire son prix.
@@ -222,6 +230,18 @@ public class MainViewModel : ViewModelBase
             }
         }
     }
+    // Le score de la partie, affiché sur l'écran de fin
+    public string FinalScoreText
+    {
+        get
+        {
+            return finalScoreText;
+        }
+    }
+
+    // Les lignes du classement, affichées sur l'écran de fin
+    public ObservableCollection<string> BestScores { get; } = new ObservableCollection<string>();
+
 
     public MainViewModel()
     {
@@ -231,6 +251,39 @@ public class MainViewModel : ViewModelBase
         SelectFrostTowerCommand = new RelayCommand(SelectFrostTower);
         UpgradeTowerCommand = new RelayCommand(UpgradeSelectedTower);
         SellTowerCommand = new RelayCommand(SellSelectedTower);
+        RestartCommand = new RelayCommand(StartNewGame);
+
+        // Les scores sont sauvegardés dans le dossier de l'utilisateur
+        // (...\AppData\Local\TowerDefense\scores.json), pour survivre à chaque lancement.
+        // Créés UNE seule fois : ils doivent survivre au bouton "Rejouer".
+        string scoresPath;
+        scoresPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "TowerDefense",
+            "scores.json");
+
+        scoreManager = new ScoreManager(new JsonScoreRepository(scoresPath));
+
+        StartNewGame();
+    }
+
+    // Lance (ou relance) une partie complète. Appelée au démarrage ET par le bouton "Rejouer".
+    private void StartNewGame()
+    {
+        // 0. Remise à zéro de tout ce qui reste de la partie précédente
+        if (timer != null)
+        {
+            timer.Stop();
+        }
+        Tiles.Clear();
+        Enemies.Clear();
+        Towers.Clear();
+        BestScores.Clear();
+        selectedTower = null;
+        selectedTowerType = "BasicTower";
+        isGameOver = false;
+        isGameWon = false;
+        finalScoreText = "";
 
         // 1. Charger la carte.
         // "AppContext.BaseDirectory" = le dossier où se trouve le .exe ;
@@ -248,7 +301,7 @@ public class MainViewModel : ViewModelBase
         MapPixelWidth = map.Width * TileSize;
         MapPixelHeight = map.Height * TileSize;
 
-        // 2. L'économie, la base et les tours.
+        // 2. L'économie, la base et les tours : tout neuf.
         // Pas de type devant : on remplit les ATTRIBUTS déjà déclarés en haut de la classe.
         // (Écrire "PlayerBase playerBase = ..." créerait une variable locale qui cache l'attribut.)
         economy = new Economy(100);
@@ -309,6 +362,18 @@ public class MainViewModel : ViewModelBase
         timer.Interval = TimeSpan.FromSeconds(FrameTime);
         timer.Tick += OnTick;
         timer.Start();
+
+        // 8. Prévenir la Vue que tout a changé (or, PV, vagues, écran de fin caché, panneau caché...)
+        OnPropertyChanged(nameof(Gold));
+        OnPropertyChanged(nameof(BaseHealth));
+        OnPropertyChanged(nameof(WaveText));
+        OnPropertyChanged(nameof(IsGameOver));
+        OnPropertyChanged(nameof(GameOverText));
+        OnPropertyChanged(nameof(FinalScoreText));
+        OnPropertyChanged(nameof(SelectedTower));
+        OnPropertyChanged(nameof(HasSelectedTower));
+        OnPropertyChanged(nameof(SelectedTowerType));
+        OnPropertyChanged(nameof(SelectedStrategy));
     }
 
     // Appelée par l'EnemyManager quand un ennemi meurt (événement EnemyKilled)
@@ -349,7 +414,32 @@ public class MainViewModel : ViewModelBase
     {
         isGameOver = true;
         isGameWon = won;
-        timer.Stop();   // la partie se fige : plus de OnTick
+        timer?.Stop();   // la partie se fige : plus de OnTick
+        // Calculer et enregistrer le score de cette partie
+        Score score;
+        score = Score.Create(waveManager.CurrentWave, playerBase.Health, economy.Gold, won);
+        scoreManager.Add(score);
+
+        finalScoreText = "Score : " + score.Points;
+        OnPropertyChanged(nameof(FinalScoreText));
+
+        // Remplir le classement affiché
+        BestScores.Clear();
+        int rank;
+        rank = 1;
+        foreach (Score best in scoreManager.BestScores)
+        {
+            string line;
+            line = rank + ".  " + best.Points + " pts  -  vague " + best.WaveReached;
+            if (best.Won)
+            {
+                line = line + "  (victoire)";
+            }
+            line = line + "  -  " + best.Date.ToString("dd/MM/yyyy");
+
+            BestScores.Add(line);
+            rank = rank + 1;
+        }
 
         // L'écran de fin apparaît (IsGameOver) avec le bon message (GameOverText)
         OnPropertyChanged(nameof(IsGameOver));
