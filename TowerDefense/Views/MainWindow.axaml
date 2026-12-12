@@ -1,6 +1,8 @@
+<!-- ★ xmlns:obj : donne accès au namespace du Model (pour IStrategy dans le menu déroulant) -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:TowerDefense.ViewModels"
+        xmlns:obj="using:TowerDefense.Models.Objet"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="600"
@@ -45,6 +47,22 @@
 
             <TextBlock Text="Tour sélectionnée :" Margin="0,10,0,0"/>
             <TextBlock Text="{Binding SelectedTowerType}" FontWeight="Bold"/>
+
+            <!-- ★ Stratégie de ciblage (globale, appliquée à toutes les tours).
+                 ItemsSource  : la liste des choix (Strategies).
+                 SelectedItem : le choix actuel. Le menu le LIT au démarrage et l'ÉCRIT quand on choisit
+                                → c'est ce qui appelle le "set" de SelectedStrategy. -->
+            <TextBlock Text="Stratégie de ciblage :" FontWeight="Bold" Margin="0,10,0,0"/>
+            <ComboBox ItemsSource="{Binding Strategies}"
+                      SelectedItem="{Binding SelectedStrategy}"
+                      HorizontalAlignment="Stretch">
+                <!-- Comment afficher chaque stratégie dans la liste : son Name -->
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="obj:IStrategy">
+                        <TextBlock Text="{Binding Name}"/>
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
 
             <!-- Panneau de la tour construite sur laquelle on a cliqué.
                  IsVisible : le panneau n'existe à l'écran que si HasSelectedTower est vrai. -->

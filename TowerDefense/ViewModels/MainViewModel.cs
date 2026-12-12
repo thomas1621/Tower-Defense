@@ -1,5 +1,6 @@
 using System;
 using System.Collections.ObjectModel;
+using System.Collections.Generic;
 using System.IO;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
@@ -33,6 +34,7 @@ public class MainViewModel : ViewModelBase
 
     // Le type de tour qu'on construira au prochain clic sur une case libre
     private string selectedTowerType = "BasicTower";
+    private IStrategy selectedStrategy;
 
     // La tour construite sur laquelle on a cliqué.
     // "TowerViewModel?" : le "?" veut dire qu'elle peut valoir null (aucune tour sélectionnée).
@@ -44,6 +46,12 @@ public class MainViewModel : ViewModelBase
     public ObservableCollection<EnemyViewModel> Enemies { get; } = new ObservableCollection<EnemyViewModel>();
     public ObservableCollection<TowerViewModel> Towers { get; } = new ObservableCollection<TowerViewModel>();
 
+    public List<IStrategy> Strategies { get; } = new List<IStrategy>
+    {
+        new FirstEnemyStrategy(),
+        new FastestEnemyStrategy(),
+        new StrongestEnemyStrategy()
+    };
     // Les boutons de choix du type de tour
     public RelayCommand SelectBasicTowerCommand { get; }
     public RelayCommand SelectCannonTowerCommand { get; }
@@ -89,6 +97,23 @@ public class MainViewModel : ViewModelBase
         get
         {
             return selectedTowerType;
+        }
+    }
+
+    public IStrategy SelectedStrategy
+    {
+        get
+        {
+            return selectedStrategy;
+        }
+        set
+        {
+            selectedStrategy = value;
+            foreach (TowerViewModel towerViewModel in Towers)
+            {
+                towerViewModel.Tower.Strategy = selectedStrategy;
+            }
+            OnPropertyChanged(nameof(SelectedStrategy));
         }
     }
 
@@ -185,6 +210,7 @@ public class MainViewModel : ViewModelBase
         economy = new Economy(100);
         playerBase = new PlayerBase(25);
         towerManager = new TowerManager(map, economy);
+        selectedStrategy = Strategies[0]; // Défaut : stratégie du premier ennemi
 
         // 3. Les cases, ligne par ligne (y), puis case par case (x)
         for (int y = 0; y < map.Height; y++)
@@ -390,6 +416,8 @@ public class MainViewModel : ViewModelBase
         // Pattern Factory : la factory crée le bon type de tour à partir de son nom
         Tower tower;
         tower = TowerFactory.CreateTower(selectedTowerType, position);
+
+        tower.Strategy = selectedStrategy;
 
         // Build renvoie false si la case n'est pas constructible ou s'il manque de l'or
         bool built;
