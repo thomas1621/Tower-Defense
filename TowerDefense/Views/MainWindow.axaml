@@ -179,10 +179,31 @@
              AA = opacité (00 = invisible, FF = opaque), puis rouge, vert, bleu.
              Comme il a un fond, il bloque aussi les clics sur le jeu en dessous. -->
         <Border IsVisible="{Binding IsGameOver}" Background="#AA000000">
-            <TextBlock Text="{Binding GameOverText}"
-                       FontSize="56" FontWeight="Bold" Foreground="White"
-                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
-        </Border>
+    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+        <TextBlock Text="{Binding GameOverText}"
+                   FontSize="56" FontWeight="Bold" Foreground="White"
+                   HorizontalAlignment="Center"/>
+        <TextBlock Text="{Binding FinalScoreText}"
+                   FontSize="24" Foreground="Gold"
+                   HorizontalAlignment="Center"/>
+        <TextBlock Text="Meilleurs scores"
+                   FontSize="20" FontWeight="Bold" Foreground="White"
+                   HorizontalAlignment="Center" Margin="0,20,0,0"/>
+        <ItemsControl ItemsSource="{Binding BestScores}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                    <TextBlock Text="{Binding}" FontSize="16" Foreground="White"/>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+         <Button Content="Rejouer"
+                Command="{Binding RestartCommand}"
+                HorizontalAlignment="Center"
+                Margin="0,20,0,0"
+                Padding="30,10"
+                FontSize="20"/>
+    </StackPanel>
+</Border>
 
     </Grid>
 </Window>
