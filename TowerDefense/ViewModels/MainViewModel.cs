@@ -1,6 +1,6 @@
 using System;
-using System.Collections.ObjectModel;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.IO;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
@@ -34,11 +34,19 @@ public class MainViewModel : ViewModelBase
 
     // Le type de tour qu'on construira au prochain clic sur une case libre
     private string selectedTowerType = "BasicTower";
+
+    // La stratégie de ciblage choisie par le joueur, appliquée à TOUTES les tours.
+    // Pas de "new" ici : elle est remplie dans le constructeur avec Strategies[0],
+    // pour que ce soit le MÊME objet que celui de la liste du menu déroulant.
     private IStrategy selectedStrategy;
 
     // La tour construite sur laquelle on a cliqué.
     // "TowerViewModel?" : le "?" veut dire qu'elle peut valoir null (aucune tour sélectionnée).
     private TowerViewModel? selectedTower;
+
+    // L'état de la fin de partie
+    private bool isGameOver = false;   // la partie est-elle finie (gagnée OU perdue) ?
+    private bool isGameWon = false;    // si elle est finie : est-ce une victoire ?
 
     // "ObservableCollection" : une liste qui prévient la Vue toute seule
     // quand on ajoute ou retire un élément (pas besoin d'OnPropertyChanged).
@@ -46,12 +54,16 @@ public class MainViewModel : ViewModelBase
     public ObservableCollection<EnemyViewModel> Enemies { get; } = new ObservableCollection<EnemyViewModel>();
     public ObservableCollection<TowerViewModel> Towers { get; } = new ObservableCollection<TowerViewModel>();
 
+    // Les 3 stratégies de ciblage proposées dans le menu déroulant (pattern Strategy).
+    // "List" suffit : la liste ne change jamais pendant la partie.
+    // "{ ..., ..., ... }" (initialiseur de collection) = raccourci pour faire un Add de chaque élément.
     public List<IStrategy> Strategies { get; } = new List<IStrategy>
     {
         new FirstEnemyStrategy(),
         new FastestEnemyStrategy(),
         new StrongestEnemyStrategy()
     };
+
     // Les boutons de choix du type de tour
     public RelayCommand SelectBasicTowerCommand { get; }
     public RelayCommand SelectCannonTowerCommand { get; }
@@ -100,6 +112,9 @@ public class MainViewModel : ViewModelBase
         }
     }
 
+    // La stratégie choisie dans le menu déroulant, appliquée à TOUTES les tours.
+    // "get" : le menu la lit pour savoir laquelle surligner.
+    // "set" : le menu l'écrit quand le joueur en choisit une ("value" = la nouvelle valeur).
     public IStrategy SelectedStrategy
     {
         get
@@ -109,10 +124,13 @@ public class MainViewModel : ViewModelBase
         set
         {
             selectedStrategy = value;
+
+            // La stratégie appartient à la tour du MODEL → on passe par .Tower
             foreach (TowerViewModel towerViewModel in Towers)
             {
                 towerViewModel.Tower.Strategy = selectedStrategy;
             }
+
             OnPropertyChanged(nameof(SelectedStrategy));
         }
     }
@@ -179,6 +197,32 @@ public class MainViewModel : ViewModelBase
         }
     }
 
+    // Vrai quand la partie est finie → l'écran de fin s'affiche (IsVisible dans le XAML)
+    public bool IsGameOver
+    {
+        get
+        {
+            return isGameOver;
+        }
+    }
+
+    // Le message de l'écran de fin.
+    // On teste isGameWon (et PAS isGameOver, qui est vrai dans les deux cas).
+    public string GameOverText
+    {
+        get
+        {
+            if (isGameWon)
+            {
+                return "Victoire !";
+            }
+            else
+            {
+                return "Défaite...";
+            }
+        }
+    }
+
     public MainViewModel()
     {
         // Relier chaque commande à la méthode qu'elle appelle quand on clique
@@ -210,7 +254,10 @@ public class MainViewModel : ViewModelBase
         economy = new Economy(100);
         playerBase = new PlayerBase(25);
         towerManager = new TowerManager(map, economy);
-        selectedStrategy = Strategies[0]; // Défaut : stratégie du premier ennemi
+
+        // Stratégie par défaut : la première de la liste (l'ennemi le plus avancé).
+        // "[0]" = l'élément à la position 0, c'est-à-dire le premier.
+        selectedStrategy = Strategies[0];
 
         // 3. Les cases, ligne par ligne (y), puis case par case (x)
         for (int y = 0; y < map.Height; y++)
@@ -289,11 +336,24 @@ public class MainViewModel : ViewModelBase
         // "BaseHealth" (et pas "Health") : c'est le nom auquel la Vue est liée
         OnPropertyChanged(nameof(BaseHealth));
 
-        // Défaite : pour l'instant on fige la partie (écran de défaite plus tard)
+        // Défaite : la base n'a plus de PV
         if (playerBase.IsDestroyed)
         {
-            timer.Stop();
+            EndGame(false);
         }
+    }
+
+    // Termine la partie. "won" : true = victoire, false = défaite.
+    // Une seule méthode pour les deux cas : seul le message change.
+    private void EndGame(bool won)
+    {
+        isGameOver = true;
+        isGameWon = won;
+        timer.Stop();   // la partie se fige : plus de OnTick
+
+        // L'écran de fin apparaît (IsGameOver) avec le bon message (GameOverText)
+        OnPropertyChanged(nameof(IsGameOver));
+        OnPropertyChanged(nameof(GameOverText));
     }
 
     // ───────────── Choix du type de tour à construire ─────────────
@@ -324,6 +384,12 @@ public class MainViewModel : ViewModelBase
     // Un clic sur une case sélectionne la tour qui s'y trouve, ou construit si la case est libre
     private void OnTileClicked(TileViewModel tile)
     {
+        // Partie finie : on ne construit plus et on ne sélectionne plus rien
+        if (isGameOver)
+        {
+            return;
+        }
+
         Position position;
         position = new Position(tile.X, tile.Y);
 
@@ -417,6 +483,8 @@ public class MainViewModel : ViewModelBase
         Tower tower;
         tower = TowerFactory.CreateTower(selectedTowerType, position);
 
+        // La nouvelle tour suit la stratégie choisie dans le menu (sinon elle garderait celle par défaut).
+        // Sans risque même si la construction échoue : la tour est alors simplement oubliée.
         tower.Strategy = selectedStrategy;
 
         // Build renvoie false si la case n'est pas constructible ou s'il manque de l'or
@@ -451,10 +519,18 @@ public class MainViewModel : ViewModelBase
         towerManager.Update(FrameTime, enemyManager);
 
         // 4. Retirer du Model les ennemis morts ou arrivés
-        //    (c'est ici que EnemyKilled / EnemyReachedBase sont déclenchés)
+        //    (c'est ici que EnemyKilled / EnemyReachedBase sont déclenchés → la défaite peut arriver ici)
         enemyManager.RemoveFinishedEnemies();
 
-        // 5. Mettre à jour l'affichage. On parcourt à l'envers : si on retire un élément,
+        // 5. Victoire : toutes les vagues sont passées ET plus aucun ennemi en jeu.
+        //    "&&" = "et" : les 3 conditions doivent être vraies.
+        //    "!isGameOver" : si la base vient de tomber dans cette même image, c'est une défaite, pas une victoire.
+        if (waveManager.State == WaveState.Finished && !enemyManager.HasEnemies && !isGameOver)
+        {
+            EndGame(true);
+        }
+
+        // 6. Mettre à jour l'affichage. On parcourt à l'envers : si on retire un élément,
         //    les suivants ne se décalent pas sous nos pieds.
         for (int i = Enemies.Count - 1; i >= 0; i--)
         {
