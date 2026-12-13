@@ -14,7 +14,7 @@
         <vm:MainViewModel/>
     </Design.DataContext>
 
-    <!-- ★ Grid racine : le jeu (DockPanel) en dessous, l'écran de fin par-dessus -->
+    <!-- Grid racine : le jeu (DockPanel) en dessous, l'écran de fin par-dessus -->
     <Grid>
 
         <DockPanel>
@@ -34,6 +34,22 @@
                      TextWrapping : le texte passe à la ligne s'il est trop long pour la colonne. -->
                 <TextBlock Text="{Binding WaveText}"
                            FontSize="18" FontWeight="Bold" Foreground="SteelBlue" TextWrapping="Wrap"/>
+
+                <!-- ★ NOUVEAU : boutons Pause et Vitesse, côte à côte.
+                     ColumnDefinitions="*,*" : 2 colonnes de même largeur ("*" = une part de la place restante).
+                     ColumnSpacing : l'espace entre les deux colonnes.
+                     Grid.Column="0" / "1" : dans quelle colonne va chaque bouton (on compte à partir de 0).
+                     Le texte de chaque bouton vient du ViewModel → il change tout seul ("Pause" ↔ "Reprendre"). -->
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                    <Button Grid.Column="0"
+                            Command="{Binding TogglePauseCommand}"
+                            Content="{Binding PauseButtonText}"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                    <Button Grid.Column="1"
+                            Command="{Binding ToggleSpeedCommand}"
+                            Content="{Binding SpeedButtonText}"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                </Grid>
 
                 <!-- Choix du type de tour à construire -->
                 <TextBlock Text="Choisir une tour :" FontWeight="Bold" Margin="0,10,0,0"/>
@@ -173,37 +189,50 @@
 
         </DockPanel>
 
-        <!-- ★ Écran de fin, posé PAR-DESSUS tout le jeu (dernier enfant du Grid = au-dessus).
+        <!-- Écran de fin, posé PAR-DESSUS tout le jeu (dernier enfant du Grid = au-dessus).
              IsVisible : n'apparaît que quand IsGameOver est vrai.
              Background="#AA000000" : noir semi-transparent. Format #AARRGGBB :
              AA = opacité (00 = invisible, FF = opaque), puis rouge, vert, bleu.
-             Comme il a un fond, il bloque aussi les clics sur le jeu en dessous. -->
+             Comme il a un fond, il bloque aussi les clics sur le jeu en dessous
+             (y compris les boutons Pause / Vitesse). -->
         <Border IsVisible="{Binding IsGameOver}" Background="#AA000000">
-    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
-        <TextBlock Text="{Binding GameOverText}"
-                   FontSize="56" FontWeight="Bold" Foreground="White"
-                   HorizontalAlignment="Center"/>
-        <TextBlock Text="{Binding FinalScoreText}"
-                   FontSize="24" Foreground="Gold"
-                   HorizontalAlignment="Center"/>
-        <TextBlock Text="Meilleurs scores"
-                   FontSize="20" FontWeight="Bold" Foreground="White"
-                   HorizontalAlignment="Center" Margin="0,20,0,0"/>
-        <ItemsControl ItemsSource="{Binding BestScores}">
-            <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="x:String">
-                    <TextBlock Text="{Binding}" FontSize="16" Foreground="White"/>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
-         <Button Content="Rejouer"
-                Command="{Binding RestartCommand}"
-                HorizontalAlignment="Center"
-                Margin="0,20,0,0"
-                Padding="30,10"
-                FontSize="20"/>
-    </StackPanel>
-</Border>
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+
+                <!-- "Victoire !" ou "Défaite..." -->
+                <TextBlock Text="{Binding GameOverText}"
+                           FontSize="56" FontWeight="Bold" Foreground="White"
+                           HorizontalAlignment="Center"/>
+
+                <!-- "Score : 1234" -->
+                <TextBlock Text="{Binding FinalScoreText}"
+                           FontSize="24" Foreground="Gold"
+                           HorizontalAlignment="Center"/>
+
+                <TextBlock Text="Meilleurs scores"
+                           FontSize="20" FontWeight="Bold" Foreground="White"
+                           HorizontalAlignment="Center" Margin="0,20,0,0"/>
+
+                <!-- Le classement : une ligne de texte par score.
+                     x:DataType="x:String" : chaque élément de la liste est un simple texte (string).
+                     {Binding} tout seul, sans nom de propriété = "affiche l'élément lui-même". -->
+                <ItemsControl ItemsSource="{Binding BestScores}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <TextBlock Text="{Binding}" FontSize="16" Foreground="White"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- Relance une partie complète (StartNewGame) -->
+                <Button Content="Rejouer"
+                        Command="{Binding RestartCommand}"
+                        HorizontalAlignment="Center"
+                        Margin="0,20,0,0"
+                        Padding="30,10"
+                        FontSize="20"/>
+
+            </StackPanel>
+        </Border>
 
     </Grid>
 </Window>

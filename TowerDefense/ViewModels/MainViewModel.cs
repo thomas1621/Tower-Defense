@@ -12,7 +12,7 @@ using TowerDefense.Models.Scores;
 
 namespace TowerDefense.ViewModels;
 
-// Le ViewModel principal : fait le lien entre le Model (carte, tours, ennemis, or, base, vagues)
+// Le ViewModel principal : fait le lien entre le Model (carte, tours, ennemis, or, base, vagues, scores)
 // et la Vue (MainWindow.axaml). Contient aussi la boucle de jeu.
 public class MainViewModel : ViewModelBase
 {
@@ -22,8 +22,12 @@ public class MainViewModel : ViewModelBase
     // Durée d'une image : 1/30 de seconde → 30 images par seconde
     private const double FrameTime = 1.0 / 30;
 
+    // "= null!" : ces attributs sont remplis dans StartNewGame() (et pas dans le constructeur lui-même).
+    // Le compilateur croit qu'ils pourraient rester null → le "!" lui dit "fais-moi confiance".
     private EnemyManager enemyManager = null!;
     private TowerManager towerManager = null!;
+
+    // "DispatcherTimer?" : vaut null avant la toute première partie
     private DispatcherTimer? timer;
     private Economy economy = null!;
 
@@ -43,7 +47,7 @@ public class MainViewModel : ViewModelBase
     private string selectedTowerType = "BasicTower";
 
     // La stratégie de ciblage choisie par le joueur, appliquée à TOUTES les tours.
-    // Pas de "new" ici : elle est remplie dans le constructeur avec Strategies[0],
+    // Remplie dans StartNewGame avec Strategies[0],
     // pour que ce soit le MÊME objet que celui de la liste du menu déroulant.
     private IStrategy selectedStrategy = null!;
 
@@ -54,6 +58,12 @@ public class MainViewModel : ViewModelBase
     // L'état de la fin de partie
     private bool isGameOver = false;   // la partie est-elle finie (gagnée OU perdue) ?
     private bool isGameWon = false;    // si elle est finie : est-ce une victoire ?
+
+    // La partie est-elle en pause ? (le timer est alors arrêté)
+    private bool isPaused = false;
+
+    // Le multiplicateur de vitesse : 1 = normal, 2 = vitesse doublée
+    private double gameSpeed = 1;
 
     // "ObservableCollection" : une liste qui prévient la Vue toute seule
     // quand on ajoute ou retire un élément (pas besoin d'OnPropertyChanged).
@@ -79,7 +89,13 @@ public class MainViewModel : ViewModelBase
     // Les boutons du panneau de la tour sélectionnée
     public RelayCommand UpgradeTowerCommand { get; }
     public RelayCommand SellTowerCommand { get; }
+
+    // Le bouton "Rejouer" de l'écran de fin
     public RelayCommand RestartCommand { get; }
+
+    // Les boutons Pause / Vitesse
+    public RelayCommand TogglePauseCommand { get; }
+    public RelayCommand ToggleSpeedCommand { get; }
 
     // Les dimensions de la carte, pour la Vue
     public int MapWidth { get; private set; }
@@ -230,6 +246,40 @@ public class MainViewModel : ViewModelBase
             }
         }
     }
+
+    // Le texte du bouton Pause : il indique l'ACTION que fera le clic
+    public string PauseButtonText
+    {
+        get
+        {
+            if (isPaused)
+            {
+                return "Reprendre";
+            }
+            else
+            {
+                return "Pause";
+            }
+        }
+    }
+
+    // Le texte du bouton Vitesse : il indique l'ACTION que fera le clic
+    // "==" compare (un seul "=" range une valeur)
+    public string SpeedButtonText
+    {
+        get
+        {
+            if (gameSpeed == 1)
+            {
+                return "Vitesse x2";
+            }
+            else
+            {
+                return "Vitesse x1";
+            }
+        }
+    }
+
     // Le score de la partie, affiché sur l'écran de fin
     public string FinalScoreText
     {
@@ -242,7 +292,6 @@ public class MainViewModel : ViewModelBase
     // Les lignes du classement, affichées sur l'écran de fin
     public ObservableCollection<string> BestScores { get; } = new ObservableCollection<string>();
 
-
     public MainViewModel()
     {
         // Relier chaque commande à la méthode qu'elle appelle quand on clique
@@ -252,6 +301,8 @@ public class MainViewModel : ViewModelBase
         UpgradeTowerCommand = new RelayCommand(UpgradeSelectedTower);
         SellTowerCommand = new RelayCommand(SellSelectedTower);
         RestartCommand = new RelayCommand(StartNewGame);
+        TogglePauseCommand = new RelayCommand(TogglePause);
+        ToggleSpeedCommand = new RelayCommand(ToggleSpeed);
 
         // Les scores sont sauvegardés dans le dossier de l'utilisateur
         // (...\AppData\Local\TowerDefense\scores.json), pour survivre à chaque lancement.
@@ -284,6 +335,8 @@ public class MainViewModel : ViewModelBase
         isGameOver = false;
         isGameWon = false;
         finalScoreText = "";
+        isPaused = false;   // une nouvelle partie ne commence jamais en pause...
+        gameSpeed = 1;      // ...ni en vitesse doublée
 
         // 1. Charger la carte.
         // "AppContext.BaseDirectory" = le dossier où se trouve le .exe ;
@@ -363,7 +416,7 @@ public class MainViewModel : ViewModelBase
         timer.Tick += OnTick;
         timer.Start();
 
-        // 8. Prévenir la Vue que tout a changé (or, PV, vagues, écran de fin caché, panneau caché...)
+        // 8. Prévenir la Vue que tout a changé (or, PV, vagues, écran de fin caché, panneau caché, boutons...)
         OnPropertyChanged(nameof(Gold));
         OnPropertyChanged(nameof(BaseHealth));
         OnPropertyChanged(nameof(WaveText));
@@ -374,6 +427,8 @@ public class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasSelectedTower));
         OnPropertyChanged(nameof(SelectedTowerType));
         OnPropertyChanged(nameof(SelectedStrategy));
+        OnPropertyChanged(nameof(PauseButtonText));
+        OnPropertyChanged(nameof(SpeedButtonText));
     }
 
     // Appelée par l'EnemyManager quand un ennemi meurt (événement EnemyKilled)
@@ -412,10 +467,20 @@ public class MainViewModel : ViewModelBase
     // Une seule méthode pour les deux cas : seul le message change.
     private void EndGame(bool won)
     {
+        // Sécurité : si la partie est DÉJÀ finie (ex. 2 ennemis arrivent dans la même image),
+        // on ne fait rien → le score n'est pas enregistré deux fois
+        if (isGameOver)
+        {
+            return;
+        }
+
         isGameOver = true;
         isGameWon = won;
+
+        // "?." : appelle Stop() seulement si timer n'est pas null
         timer?.Stop();   // la partie se fige : plus de OnTick
-        // Calculer et enregistrer le score de cette partie
+
+        // Calculer et enregistrer le score de cette partie (Score.Create = fabrique statique)
         Score score;
         score = Score.Create(waveManager.CurrentWave, playerBase.Health, economy.Gold, won);
         scoreManager.Add(score);
@@ -435,6 +500,8 @@ public class MainViewModel : ViewModelBase
             {
                 line = line + "  (victoire)";
             }
+
+            // "dd/MM/yyyy" : jour/mois/année (le "MM" majuscule = mois, "mm" minuscule = minutes)
             line = line + "  -  " + best.Date.ToString("dd/MM/yyyy");
 
             BestScores.Add(line);
@@ -444,6 +511,48 @@ public class MainViewModel : ViewModelBase
         // L'écran de fin apparaît (IsGameOver) avec le bon message (GameOverText)
         OnPropertyChanged(nameof(IsGameOver));
         OnPropertyChanged(nameof(GameOverText));
+    }
+
+    // ───────────── Pause et vitesse ─────────────
+
+    // Bouton Pause : arrête ou relance le timer.
+    // Pendant la pause, on peut toujours construire, améliorer et revendre (les clics ne passent pas par OnTick).
+    private void TogglePause()
+    {
+        // On ne met pas en pause (et on ne relance pas) une partie terminée
+        if (isGameOver)
+        {
+            return;
+        }
+
+        if (isPaused)
+        {
+            timer?.Start();
+            isPaused = false;
+        }
+        else
+        {
+            timer?.Stop();
+            isPaused = true;
+        }
+
+        OnPropertyChanged(nameof(PauseButtonText));
+    }
+
+    // Bouton Vitesse : bascule entre x1 et x2.
+    // Le timer garde le même rythme : c'est le deltaTime donné au Model qui est doublé (voir OnTick).
+    private void ToggleSpeed()
+    {
+        if (gameSpeed == 1)
+        {
+            gameSpeed = 2;
+        }
+        else
+        {
+            gameSpeed = 1;
+        }
+
+        OnPropertyChanged(nameof(SpeedButtonText));
     }
 
     // ───────────── Choix du type de tour à construire ─────────────
@@ -598,15 +707,21 @@ public class MainViewModel : ViewModelBase
     // "object? sender, EventArgs e" : la signature imposée par l'événement Tick (on ne s'en sert pas).
     private void OnTick(object? sender, EventArgs e)
     {
+        // Le temps "vécu" par le Model pendant cette image.
+        // En x2, le Model croit qu'il s'est écoulé 2/30 s au lieu de 1/30 s :
+        // les ennemis avancent 2x plus loin, les tours rechargent 2x plus vite, le compte à rebours descend 2x plus vite.
+        double deltaTime;
+        deltaTime = FrameTime * gameSpeed;
+
         // 1. Les vagues : compte à rebours et apparition des ennemis
-        waveManager.Update(FrameTime);
+        waveManager.Update(deltaTime);
         OnPropertyChanged(nameof(WaveText));
 
         // 2. Faire avancer les ennemis
-        enemyManager.Update(FrameTime);
+        enemyManager.Update(deltaTime);
 
         // 3. Faire tirer les tours
-        towerManager.Update(FrameTime, enemyManager);
+        towerManager.Update(deltaTime, enemyManager);
 
         // 4. Retirer du Model les ennemis morts ou arrivés
         //    (c'est ici que EnemyKilled / EnemyReachedBase sont déclenchés → la défaite peut arriver ici)
