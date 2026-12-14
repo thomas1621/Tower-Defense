@@ -1,15 +1,12 @@
-using System;
 using TowerDefense.Models.Maps;
 using TowerDefense.Models.Objet;
 
 namespace TowerDefense.ViewModels;
 
-// Représente UNE tour pour la Vue : sa position et sa couleur sur la carte,
+// Représente UNE tour construite pour la Vue : sa position et sa couleur sur la carte,
 // et ses infos pour le panneau de sélection.
-// Hérite de ViewModelBase pour pouvoir prévenir la Vue avec OnPropertyChanged.
 public class TowerViewModel : ViewModelBase
 {
-    // "const" : une constante, fixée une fois pour toutes, jamais modifiable.
     // Taille d'une case en pixels
     private const double TileSize = 40;
 
@@ -19,9 +16,13 @@ public class TowerViewModel : ViewModelBase
     // La tour du Model que ce ViewModel représente
     private Tower tower;
 
-    // La tour du Model, en lecture seule (seulement un "get").
-    // Le MainViewModel en a besoin pour appeler towerManager.Upgrade(...) et towerManager.Sell(...).
-    // Une propriété peut porter le même nom que son type ("Tower Tower") : c'est rare, mais permis.
+    public TowerViewModel(Tower tower)
+    {
+        this.tower = tower;
+    }
+
+    // La tour du Model, en lecture seule.
+    // Le MainViewModel en a besoin pour towerManager.Upgrade(...) et towerManager.Sell(...).
     public Tower Tower
     {
         get
@@ -29,14 +30,6 @@ public class TowerViewModel : ViewModelBase
             return tower;
         }
     }
-
-    public TowerViewModel(Tower tower)
-    {
-        // "this.tower" = l'attribut ; "tower" seul = le paramètre (même nom, d'où le "this.")
-        this.tower = tower;
-    }
-
-    // ───────────── Affichage sur la carte ─────────────
 
     // La taille du carré, pour la Vue
     public double Diameter
@@ -55,11 +48,10 @@ public class TowerViewModel : ViewModelBase
             Position position;
             position = tower.Position;
 
-            // Le coin haut-gauche de la case (numéro de case × taille d'une case)
+            // Le coin de la case, puis un décalage pour centrer le carré dans la case
             double cornerOfTile;
             cornerOfTile = position.X * TileSize;
 
-            // Le décalage pour centrer le carré dans la case
             double marge;
             marge = (TileSize - Size) / 2;
 
@@ -85,47 +77,26 @@ public class TowerViewModel : ViewModelBase
         }
     }
 
-    // La couleur selon le type de tour.
-    // "is" : vérifie le vrai type de l'objet (une Tower peut être une BasicTower, une CannonTower...).
+    // La couleur vient de la tour elle-même : plus besoin de tester chaque type avec "is"
     public string Color
     {
         get
         {
-            if (tower is BasicTower)
-            {
-                return "DarkCyan";
-            }
-            else if (tower is CannonTower)
-            {
-                return "Black";
-            }
-            else if (tower is FrostTower)
-            {
-                return "DeepSkyBlue";
-            }
-            else
-            {
-                // "throw" lance une erreur : on ne devrait jamais arriver ici
-                throw new InvalidOperationException("Unknown tower type");
-            }
+            return tower.ColorName;
         }
     }
 
-    // ───────────── Infos pour le panneau de sélection ─────────────
-    // Toutes ces propriétés n'ont qu'un "get" : elles relisent la tour du Model à chaque fois,
-    // donc elles sont toujours à jour. Il faut juste prévenir la Vue de les relire (Refresh).
+    // Les infos du panneau : elles relisent la tour à chaque fois, il suffit de prévenir la Vue (Refresh)
 
-    // Le titre du panneau, par exemple "Cannon Tower — Niveau 2".
-    // Le "+" colle les morceaux en un seul texte ; le niveau (int) est converti en texte tout seul.
+    // Le titre du panneau, par exemple "Tour canon - Niveau 2"
     public string Title
     {
         get
         {
-            return tower.Name + " — Niveau " + tower.Level;
+            return tower.Name + " - Niveau " + tower.Level;
         }
     }
 
-    // Les dégâts actuels (changent avec les améliorations)
     public double Damage
     {
         get
@@ -134,7 +105,7 @@ public class TowerViewModel : ViewModelBase
         }
     }
 
-    // La portée actuelle, en cases (change avec les améliorations)
+    // En cases
     public double Range
     {
         get
@@ -161,10 +132,8 @@ public class TowerViewModel : ViewModelBase
         }
     }
 
-    // À appeler après une amélioration : prévient la Vue que les infos du panneau ont changé.
-    // OnPropertyChanged (de ViewModelBase) dit à la Vue : "relis cette propriété".
-    // nameof(Title) donne le texte "Title" : si on renomme la propriété, le nom suit automatiquement.
-    // (X, Y et Color ne changent jamais, pas besoin de les prévenir.)
+    // À appeler après une amélioration : la Vue relit les infos du panneau.
+    // X, Y et Color ne changent jamais, pas besoin de les prévenir.
     public void Refresh()
     {
         OnPropertyChanged(nameof(Title));

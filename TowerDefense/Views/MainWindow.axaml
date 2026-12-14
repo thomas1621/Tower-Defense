@@ -1,11 +1,11 @@
-<!-- xmlns:obj : donne accès au namespace du Model (pour IStrategy dans le menu déroulant) -->
+<!-- xmlns:obj donne accès au namespace du Model (pour IStrategy dans le menu déroulant) -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:TowerDefense.ViewModels"
         xmlns:obj="using:TowerDefense.Models.Objet"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="600"
+        mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="650"
         x:Class="TowerDefense.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Title="Tower Defense">
@@ -14,108 +14,121 @@
         <vm:MainViewModel/>
     </Design.DataContext>
 
-    <!-- Grid racine : le jeu (DockPanel) en dessous, l'écran de fin par-dessus -->
+    <!-- Grid racine : le jeu en dessous, l'écran de fin par-dessus -->
     <Grid>
 
         <DockPanel>
 
-            <!-- ───────────── Colonne de droite ───────────── -->
-            <StackPanel DockPanel.Dock="Right" Width="200" Margin="10" Spacing="8">
+            <!-- Colonne de droite. ScrollViewer : si la fenêtre est trop petite, on peut faire défiler. -->
+            <ScrollViewer DockPanel.Dock="Right" Width="220">
+                <StackPanel Margin="10" Spacing="8">
 
-                <!-- L'or du joueur -->
-                <TextBlock Text="{Binding Gold, StringFormat='Or : {0}'}"
-                           FontSize="20" FontWeight="Bold" Foreground="DarkGoldenrod"/>
+                    <TextBlock Text="{Binding Gold, StringFormat='Or : {0}'}"
+                               FontSize="20" FontWeight="Bold" Foreground="DarkGoldenrod"/>
 
-                <!-- Les PV de la base -->
-                <TextBlock Text="{Binding BaseHealth, StringFormat='PV de la base : {0}'}"
-                           FontSize="18" FontWeight="Bold" Foreground="Crimson"/>
+                    <TextBlock Text="{Binding BaseHealth, StringFormat='PV de la base : {0}'}"
+                               FontSize="18" FontWeight="Bold" Foreground="Crimson"/>
 
-                <!-- Le numéro de la vague et le compte à rebours avant la prochaine vague.
-                     TextWrapping : le texte passe à la ligne s'il est trop long pour la colonne. -->
-                <TextBlock Text="{Binding WaveText}"
-                           FontSize="18" FontWeight="Bold" Foreground="SteelBlue" TextWrapping="Wrap"/>
+                    <!-- Le numéro de la vague et le compte à rebours. TextWrapping : passe à la ligne si trop long. -->
+                    <TextBlock Text="{Binding WaveText}"
+                               FontSize="18" FontWeight="Bold" Foreground="SteelBlue" TextWrapping="Wrap"/>
 
-                <!-- ★ NOUVEAU : boutons Pause et Vitesse, côte à côte.
-                     ColumnDefinitions="*,*" : 2 colonnes de même largeur ("*" = une part de la place restante).
-                     ColumnSpacing : l'espace entre les deux colonnes.
-                     Grid.Column="0" / "1" : dans quelle colonne va chaque bouton (on compte à partir de 0).
-                     Le texte de chaque bouton vient du ViewModel → il change tout seul ("Pause" ↔ "Reprendre"). -->
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
-                    <Button Grid.Column="0"
-                            Command="{Binding TogglePauseCommand}"
-                            Content="{Binding PauseButtonText}"
-                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
-                    <Button Grid.Column="1"
-                            Command="{Binding ToggleSpeedCommand}"
-                            Content="{Binding SpeedButtonText}"
-                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
-                </Grid>
+                    <!-- Pause et Vitesse côte à côte : 2 colonnes de même largeur ("*") -->
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                        <Button Grid.Column="0"
+                                Command="{Binding TogglePauseCommand}"
+                                Content="{Binding PauseButtonText}"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                        <Button Grid.Column="1"
+                                Command="{Binding ToggleSpeedCommand}"
+                                Content="{Binding SpeedButtonText}"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                    </Grid>
 
-                <!-- Choix du type de tour à construire -->
-                <TextBlock Text="Choisir une tour :" FontWeight="Bold" Margin="0,10,0,0"/>
+                    <!-- Choix de la carte : la liste vient des fichiers .txt du dossier Models/Maps.
+                         x:String : chaque élément est un simple texte ; {Binding} seul affiche l'élément lui-même. -->
+                    <TextBlock Text="Carte (relance la partie) :" FontWeight="Bold" Margin="0,10,0,0"/>
+                    <ComboBox ItemsSource="{Binding Maps}"
+                              SelectedItem="{Binding SelectedMap}"
+                              HorizontalAlignment="Stretch">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <TextBlock Text="{Binding}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
 
-                <Button Command="{Binding SelectBasicTowerCommand}" HorizontalAlignment="Stretch">
-                    <TextBlock Text="{Binding BasicCost, StringFormat='Basique ({0} or)'}"/>
-                </Button>
-                <Button Command="{Binding SelectCannonTowerCommand}" HorizontalAlignment="Stretch">
-                    <TextBlock Text="{Binding CannonCost, StringFormat='Canon ({0} or)'}"/>
-                </Button>
-                <Button Command="{Binding SelectFrostTowerCommand}" HorizontalAlignment="Stretch">
-                    <TextBlock Text="{Binding FrostCost, StringFormat='Glace ({0} or)'}"/>
-                </Button>
+                    <!-- Choix de la tour : un bouton est créé pour chaque élément de TowerTypes.
+                         Une nouvelle tour inscrite dans la TowerFactory a donc son bouton toute seule. -->
+                    <TextBlock Text="Choisir une tour :" FontWeight="Bold" Margin="0,10,0,0"/>
+                    <ItemsControl ItemsSource="{Binding TowerTypes}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="6"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:TowerTypeViewModel">
+                                <Button Command="{Binding SelectCommand}" HorizontalAlignment="Stretch">
+                                    <!-- Un petit carré de la couleur de la tour, puis "Tour canon (60 or)" -->
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Rectangle Width="14" Height="14" Fill="{Binding Color}"
+                                                   VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding ButtonText}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
 
-                <TextBlock Text="Tour sélectionnée :" Margin="0,10,0,0"/>
-                <TextBlock Text="{Binding SelectedTowerType}" FontWeight="Bold"/>
+                    <TextBlock Text="Tour choisie :" Margin="0,10,0,0"/>
+                    <TextBlock Text="{Binding SelectedTowerName}" FontWeight="Bold"/>
 
-                <!-- Stratégie de ciblage (globale, appliquée à toutes les tours).
-                     ItemsSource  : la liste des choix (Strategies).
-                     SelectedItem : le choix actuel. Le menu le LIT au démarrage et l'ÉCRIT quand on choisit
-                                    → c'est ce qui appelle le "set" de SelectedStrategy. -->
-                <TextBlock Text="Stratégie de ciblage :" FontWeight="Bold" Margin="0,10,0,0"/>
-                <ComboBox ItemsSource="{Binding Strategies}"
-                          SelectedItem="{Binding SelectedStrategy}"
-                          HorizontalAlignment="Stretch">
-                    <!-- Comment afficher chaque stratégie dans la liste : son Name -->
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="obj:IStrategy">
-                            <TextBlock Text="{Binding Name}"/>
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
+                    <!-- Stratégie de ciblage, appliquée à toutes les tours.
+                         SelectedItem : le menu le lit au démarrage et l'écrit quand on choisit (le "set" de SelectedStrategy). -->
+                    <TextBlock Text="Stratégie de ciblage :" FontWeight="Bold" Margin="0,10,0,0"/>
+                    <ComboBox ItemsSource="{Binding Strategies}"
+                              SelectedItem="{Binding SelectedStrategy}"
+                              HorizontalAlignment="Stretch">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="obj:IStrategy">
+                                <TextBlock Text="{Binding Name}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
 
-                <!-- Panneau de la tour construite sur laquelle on a cliqué.
-                     IsVisible : le panneau n'existe à l'écran que si HasSelectedTower est vrai. -->
-                <Border IsVisible="{Binding HasSelectedTower}"
-                        Margin="0,20,0,0" Padding="10"
-                        BorderBrush="Gray" BorderThickness="1" CornerRadius="6">
-                    <StackPanel Spacing="6">
+                    <!-- Panneau de la tour construite sur laquelle on a cliqué (visible seulement si HasSelectedTower) -->
+                    <Border IsVisible="{Binding HasSelectedTower}"
+                            Margin="0,20,0,0" Padding="10"
+                            BorderBrush="Gray" BorderThickness="1" CornerRadius="6">
+                        <StackPanel Spacing="6">
 
-                        <!-- "Cannon Tower — Niveau 2" -->
-                        <TextBlock Text="{Binding SelectedTower.Title}"
-                                   FontWeight="Bold" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding SelectedTower.Title}"
+                                       FontWeight="Bold" TextWrapping="Wrap"/>
 
-                        <!-- {0:0.#} : au plus 1 chiffre après la virgule (36 ou 43,2) -->
-                        <TextBlock Text="{Binding SelectedTower.Damage, StringFormat='Dégâts : {0:0.#}'}"/>
-                        <TextBlock Text="{Binding SelectedTower.Range, StringFormat='Portée : {0:0.#} cases'}"/>
+                            <!-- {0:0.#} : au plus 1 chiffre après la virgule -->
+                            <TextBlock Text="{Binding SelectedTower.Damage, StringFormat='Dégâts : {0:0.#}'}"/>
+                            <TextBlock Text="{Binding SelectedTower.Range, StringFormat='Portée : {0:0.#} cases'}"/>
 
-                        <Button Command="{Binding UpgradeTowerCommand}" HorizontalAlignment="Stretch">
-                            <TextBlock Text="{Binding SelectedTower.UpgradeCost, StringFormat='Améliorer ({0} or)'}"/>
-                        </Button>
+                            <Button Command="{Binding UpgradeTowerCommand}" HorizontalAlignment="Stretch">
+                                <TextBlock Text="{Binding SelectedTower.UpgradeCost, StringFormat='Améliorer ({0} or)'}"/>
+                            </Button>
 
-                        <Button Command="{Binding SellTowerCommand}" HorizontalAlignment="Stretch">
-                            <TextBlock Text="{Binding SelectedTower.SellValue, StringFormat='Revendre (+{0} or)'}"/>
-                        </Button>
+                            <Button Command="{Binding SellTowerCommand}" HorizontalAlignment="Stretch">
+                                <TextBlock Text="{Binding SelectedTower.SellValue, StringFormat='Revendre (+{0} or)'}"/>
+                            </Button>
 
-                    </StackPanel>
-                </Border>
+                        </StackPanel>
+                    </Border>
 
-            </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
 
-            <!-- ───────────── La carte (prend toute la place restante) ───────────── -->
-            <!-- Viewbox : agrandit/rétrécit la carte pour remplir la fenêtre en gardant les proportions -->
+            <!-- La carte prend toute la place restante.
+                 Viewbox : agrandit ou rétrécit la carte pour remplir la fenêtre en gardant les proportions. -->
             <Viewbox Stretch="Uniform">
 
-                <!-- Grid sans lignes ni colonnes : les 3 calques sont empilés les uns sur les autres -->
+                <!-- Grid sans lignes ni colonnes : les 3 calques sont empilés -->
                 <Grid>
 
                     <!-- Calque 1 : les cases (cliquables) -->
@@ -136,8 +149,7 @@
                     </ItemsControl>
 
                     <!-- Calque 2 : les tours.
-                         IsHitTestVisible="False" : le clic traverse le carré et arrive sur la case en dessous.
-                         C'est la case qui appelle OnTileClicked → GetTowerAt → sélection. -->
+                         IsHitTestVisible="False" : le clic traverse le carré et arrive sur la case en dessous. -->
                     <ItemsControl ItemsSource="{Binding Towers}" IsHitTestVisible="False">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -189,21 +201,16 @@
 
         </DockPanel>
 
-        <!-- Écran de fin, posé PAR-DESSUS tout le jeu (dernier enfant du Grid = au-dessus).
-             IsVisible : n'apparaît que quand IsGameOver est vrai.
-             Background="#AA000000" : noir semi-transparent. Format #AARRGGBB :
-             AA = opacité (00 = invisible, FF = opaque), puis rouge, vert, bleu.
-             Comme il a un fond, il bloque aussi les clics sur le jeu en dessous
-             (y compris les boutons Pause / Vitesse). -->
+        <!-- Écran de fin, posé par-dessus tout le jeu (dernier enfant du Grid = au-dessus).
+             Background="#AA000000" : noir semi-transparent (format #AARRGGBB, AA = opacité).
+             Comme il a un fond, il bloque aussi les clics sur le jeu en dessous. -->
         <Border IsVisible="{Binding IsGameOver}" Background="#AA000000">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
 
-                <!-- "Victoire !" ou "Défaite..." -->
                 <TextBlock Text="{Binding GameOverText}"
                            FontSize="56" FontWeight="Bold" Foreground="White"
                            HorizontalAlignment="Center"/>
 
-                <!-- "Score : 1234" -->
                 <TextBlock Text="{Binding FinalScoreText}"
                            FontSize="24" Foreground="Gold"
                            HorizontalAlignment="Center"/>
@@ -212,9 +219,7 @@
                            FontSize="20" FontWeight="Bold" Foreground="White"
                            HorizontalAlignment="Center" Margin="0,20,0,0"/>
 
-                <!-- Le classement : une ligne de texte par score.
-                     x:DataType="x:String" : chaque élément de la liste est un simple texte (string).
-                     {Binding} tout seul, sans nom de propriété = "affiche l'élément lui-même". -->
+                <!-- Une ligne de texte par score -->
                 <ItemsControl ItemsSource="{Binding BestScores}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="x:String">
@@ -223,7 +228,6 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <!-- Relance une partie complète (StartNewGame) -->
                 <Button Content="Rejouer"
                         Command="{Binding RestartCommand}"
                         HorizontalAlignment="Center"

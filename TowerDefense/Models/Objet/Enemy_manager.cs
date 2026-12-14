@@ -51,7 +51,8 @@ public class EnemyManager
         List<Enemy> enemiesInRange = new List<Enemy>();
         foreach (var enemy in enemies)
         {
-            if (!enemy.IsDead && enemy.Position.DistanceTo(position) <= range)
+            // On ignore les ennemis morts et ceux déjà arrivés à la base
+            if (!enemy.IsDead && !enemy.HasReachedEnd && enemy.Position.DistanceTo(position) <= range)
             {
                 enemiesInRange.Add(enemy);
             }

@@ -1,9 +1,9 @@
-using System;
 using TowerDefense.Models.Maps;
 using TowerDefense.Models.Objet;
 
 namespace TowerDefense.ViewModels;
 
+// Représente UN ennemi pour la Vue : sa position, sa couleur et sa barre de vie
 public class EnemyViewModel : ViewModelBase
 {
     // Taille d'une case en pixels (la même que pour les cases de la carte)
@@ -44,7 +44,7 @@ public class EnemyViewModel : ViewModelBase
         get
         {
             Position position;
-            position = this.enemy.Position;
+            position = enemy.Position;
 
             double centerInPixels;
             centerInPixels = (position.X + 0.5) * TileSize;
@@ -59,7 +59,7 @@ public class EnemyViewModel : ViewModelBase
         get
         {
             Position position;
-            position = this.enemy.Position;
+            position = enemy.Position;
 
             double centerInPixels;
             centerInPixels = (position.Y + 0.5) * TileSize;
@@ -68,27 +68,12 @@ public class EnemyViewModel : ViewModelBase
         }
     }
 
-    // La couleur selon le type d'ennemi
+    // La couleur vient de l'ennemi lui-même : plus besoin de tester chaque type avec "is"
     public string Color
     {
         get
         {
-            if (enemy is FastEnemy)
-            {
-                return "Yellow";
-            }
-
-            if (enemy is TankEnemy)
-            {
-                return "Purple";
-            }
-
-            if (enemy is FlyingEnemy)
-            {
-                return "White";
-            }
-
-            return "Black";
+            return enemy.ColorName;
         }
     }
 
@@ -109,7 +94,7 @@ public class EnemyViewModel : ViewModelBase
         }
     }
 
-    // À appeler à chaque image : prévient la Vue que l'ennemi a changé
+    // À appeler à chaque image : la Vue relit la position et la barre de vie
     public void Refresh()
     {
         OnPropertyChanged(nameof(X));

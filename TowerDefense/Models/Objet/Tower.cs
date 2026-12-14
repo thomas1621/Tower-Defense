@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using TowerDefense.Models.Maps;
 
@@ -11,12 +10,14 @@ public abstract class Tower
     // La case sur laquelle la tour est posée
     public Position Position { get; }
 
-    // Le nom affiché au joueur.
-    // "abstract" sur une propriété : pas de valeur ici, chaque sous-classe DOIT donner la sienne avec "override".
+    // Le nom affiché au joueur. "abstract" : chaque sous-classe doit donner le sien avec "override".
     public abstract string Name { get; }
 
-    // Les stats. "protected set" : modifiables par Tower ET par ses sous-classes (dans OnUpgrade),
-    // mais pas depuis l'extérieur.
+    // La couleur du carré à l'écran : chaque tour donne la sienne, comme pour Name.
+    // Comme ça, une nouvelle tour n'oblige pas à modifier le ViewModel.
+    public abstract string ColorName { get; }
+
+    // Les stats. "protected set" : modifiables par Tower et ses sous-classes (dans OnUpgrade), pas de l'extérieur.
     public double Range { get; protected set; }
     public double Damage { get; protected set; }
     public double FireRate { get; }       // tirs par seconde
@@ -29,8 +30,7 @@ public abstract class Tower
     // Tout l'or dépensé dans cette tour (construction + améliorations), pour calculer la revente
     private int totalSpent;
 
-    // La stratégie de ciblage (pattern Strategy). "= new FirstStrategy()" : valeur par défaut.
-    // "set" public : on peut la changer en cours de partie.
+    // La stratégie de ciblage (pattern Strategy). On peut la changer en cours de partie.
     public IStrategy Strategy { get; set; } = new FirstEnemyStrategy();
 
     // Le temps restant avant de pouvoir tirer à nouveau (recharge), en secondes
@@ -50,7 +50,7 @@ public abstract class Tower
     }
 
     // La revente rend 75 % de tout ce qui a été dépensé.
-    // "(int)" convertit le résultat en entier en coupant la partie après la virgule (37,5 → 37).
+    // "(int)" coupe la partie après la virgule (37,5 devient 37).
     public int SellValue
     {
         get
@@ -59,24 +59,22 @@ public abstract class Tower
         }
     }
 
-    // La partie COMMUNE de l'amélioration, pour toutes les tours.
-    // Le paiement est vérifié AVANT, par le TowerManager.
+    // La partie commune de l'amélioration, pour toutes les tours.
+    // Le paiement est vérifié avant, par le TowerManager.
     public void Upgrade()
     {
-        totalSpent += UpgradeCost;                 // "+=" : ajoute à la valeur actuelle
-        Level++;                                   // "++" : ajoute 1
+        totalSpent += UpgradeCost;
+        Level++;
         UpgradeCost = (int)(UpgradeCost * 1.5);    // la prochaine amélioration coûte plus cher
 
-        // Appelle la partie PROPRE à chaque tour. C# choisit tout seul la bonne version
-        // selon le vrai type de la tour (polymorphisme) : pas besoin de "if".
+        // La partie propre à chaque tour. C# appelle la bonne version tout seul (polymorphisme).
         OnUpgrade();
     }
 
-    // La partie PROPRE de l'amélioration (pattern Template Method).
-    // "virtual" : version par défaut, qu'une sous-classe PEUT remplacer avec "override" (sans y être obligée).
+    // Pattern Template Method : version par défaut, qu'une sous-classe peut remplacer avec "override"
     protected virtual void OnUpgrade()
     {
-        Damage *= 1.2;   // "*=" : multiplie la valeur actuelle → +20 % de dégâts
+        Damage *= 1.2;   // +20 % de dégâts
         Range *= 1.1;    // +10 % de portée
     }
 
@@ -91,10 +89,12 @@ public abstract class Tower
         }
 
         // 2. Les ennemis à portée
-        List<Enemy> inRange = enemies.GetEnemiesInRange(Position, Range);
+        List<Enemy> inRange;
+        inRange = enemies.GetEnemiesInRange(Position, Range);
 
-        // 3. La stratégie choisit la cible. "Enemy?" : peut valoir null (personne à portée).
-        Enemy? target = Strategy.chooseTarget(inRange);
+        // 3. La stratégie choisit la cible (null si personne à portée)
+        Enemy? target;
+        target = Strategy.chooseTarget(inRange);
         if (target == null)
         {
             return;
@@ -105,22 +105,33 @@ public abstract class Tower
         _delay = 1.0 / FireRate;
     }
 
-    // La façon de tirer. "abstract" : chaque sous-classe DOIT l'écrire.
+    // La façon de tirer. "abstract" : chaque sous-classe doit l'écrire.
     protected abstract void Attack(Enemy target, IReadOnlyList<Enemy> inRange);
 }
 
-// Tir simple : une seule cible.
-// Pas d'OnUpgrade ici : elle garde la version par défaut de Tower.
+// Tir simple : une seule cible. Garde l'amélioration par défaut de Tower.
 public class BasicTower : Tower
 {
-    // "=>" est la version courte de : get { return "Basic Tower"; }
-    public override string Name => "Basic Tower";
-
-    // ": base(...)" appelle le constructeur de Tower avec les stats de cette tour.
-    // "range: 4.0" est un argument nommé : on écrit le nom du paramètre devant la valeur, pour la lisibilité.
+    // "range: 4.0" est un argument nommé : on écrit le nom du paramètre devant la valeur, pour la lisibilité
     public BasicTower(Position position)
         : base(position, range: 4.0, damage: 10.0, fireRate: 1.0, cost: 40, upgradeCost: 30)
     {
+    }
+
+    public override string Name
+    {
+        get
+        {
+            return "Tour basique";
+        }
+    }
+
+    public override string ColorName
+    {
+        get
+        {
+            return "DarkCyan";
+        }
     }
 
     protected override void Attack(Enemy target, IReadOnlyList<Enemy> inRange)
@@ -129,12 +140,10 @@ public class BasicTower : Tower
     }
 }
 
-// Dégâts de zone : gros dégâts sur la cible ET les ennemis proches d'elle, mais tire lentement
+// Dégâts de zone : gros dégâts sur la cible et les ennemis proches d'elle, mais tire lentement
 public class CannonTower : Tower
 {
-    public override string Name => "Cannon Tower";
-
-    // Le rayon de l'explosion autour de la cible, en cases. Grandit avec les améliorations.
+    // Le rayon de l'explosion autour de la cible, en cases
     private double splashRadius;
 
     public CannonTower(Position position)
@@ -143,10 +152,25 @@ public class CannonTower : Tower
         splashRadius = 1.0;
     }
 
+    public override string Name
+    {
+        get
+        {
+            return "Tour canon";
+        }
+    }
+
+    public override string ColorName
+    {
+        get
+        {
+            return "Black";
+        }
+    }
+
     protected override void Attack(Enemy target, IReadOnlyList<Enemy> inRange)
     {
-        // On parcourt tous les ennemis à portée. La cible est aussi dans la liste
-        // (sa distance avec elle-même vaut 0), donc elle est touchée aussi.
+        // La cible est aussi dans la liste (distance 0 avec elle-même), donc elle est touchée aussi
         foreach (Enemy enemy in inRange)
         {
             double distanceToTarget;
@@ -162,18 +186,16 @@ public class CannonTower : Tower
     // Le canon s'améliore à sa façon : explosion plus large et plus forte
     protected override void OnUpgrade()
     {
-        splashRadius *= 1.2;   // +20 % de rayon
-        Damage *= 1.2;         // +20 % de dégâts
+        splashRadius *= 1.2;
+        Damage *= 1.2;
     }
 }
 
 // Ralentissement : très peu de dégâts, ralentit la cible et ses voisins pendant quelques secondes
 public class FrostTower : Tower
 {
-    public override string Name => "Frost Tower";
-
     private double slowRadius;     // le rayon de l'effet autour de la cible, en cases
-    private double slowFactor;     // multiplicateur de vitesse : plus il est PETIT, plus l'ennemi est lent
+    private double slowFactor;     // plus il est petit, plus l'ennemi est lent
     private double slowDuration;   // en secondes
 
     public FrostTower(Position position)
@@ -182,6 +204,22 @@ public class FrostTower : Tower
         slowRadius = 1.0;
         slowFactor = 0.5;    // l'ennemi avance à 50 % de sa vitesse
         slowDuration = 2.0;  // pendant 2 secondes
+    }
+
+    public override string Name
+    {
+        get
+        {
+            return "Tour de glace";
+        }
+    }
+
+    public override string ColorName
+    {
+        get
+        {
+            return "DeepSkyBlue";
+        }
     }
 
     protected override void Attack(Enemy target, IReadOnlyList<Enemy> inRange)
@@ -194,7 +232,9 @@ public class FrostTower : Tower
             if (distanceToTarget <= slowRadius)
             {
                 enemy.TakeDamage(Damage);
-                enemy.SlowDown(slowFactor, slowDuration);
+
+                // Le ralentissement est maintenant un effet posé sur l'ennemi (voir Effects.cs)
+                enemy.AddEffect(new SlowEffect(slowFactor, slowDuration));
             }
         }
     }
@@ -202,34 +242,13 @@ public class FrostTower : Tower
     // La glace s'améliore à sa façon : zone plus large, ralentissement plus fort et plus long
     protected override void OnUpgrade()
     {
-        slowRadius *= 1.2;     // +20 % de rayon
-        slowDuration *= 1.2;   // +20 % de durée
+        slowRadius *= 1.2;
+        slowDuration *= 1.2;
 
-        slowFactor = slowFactor * 0.9;   // un peu plus lent à chaque niveau
+        slowFactor = slowFactor * 0.9;
         if (slowFactor < 0.2)
         {
             slowFactor = 0.2;            // jamais moins de 20 % de la vitesse
-        }
-    }
-}
-
-// Pattern Factory : le seul endroit qui sait créer chaque type de tour à partir de son nom.
-// "static" : on l'appelle avec le nom de la classe, sans "new" → TowerFactory.CreateTower(...)
-public class TowerFactory
-{
-    public static Tower CreateTower(string towerType, Position position)
-    {
-        switch (towerType)
-        {
-            case "BasicTower":
-                return new BasicTower(position);
-            case "CannonTower":
-                return new CannonTower(position);
-            case "FrostTower":
-                return new FrostTower(position);
-            default:
-                // Lance une erreur si le nom ne correspond à aucune tour
-                throw new ArgumentException("Unknown tower type: " + towerType);
         }
     }
 }
